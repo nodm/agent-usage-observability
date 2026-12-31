@@ -10,8 +10,9 @@
 
 ## 2. Needs the maintainer
 
-- [ ] 2.1 Sign `gh` in to the account the CLI uses and try the quota endpoint
-- [ ] 2.2 Chat once in VS Code with each harness in use, then check which files and signals record it
+- [x] 2.1 Get the quota of the account the CLI uses (the SDK does it, without a `gh` login)
+- [x] 2.2 Chat once in VS Code, then check which files and signals record it (agent host; the deprecated older harness was not tested)
+- [x] 2.3 Sign `gh` in to the account the CLI uses and check whether the quota endpoint returns the credits used
 
 ## 3. Controlled captures (use AI credits)
 

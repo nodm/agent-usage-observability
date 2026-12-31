@@ -16,6 +16,9 @@ GitHub Copilot, for one developer on one machine
 One Copilot account is tracked for now. Usage billed to other accounts is left out
 of totals and budgets.
 
+The monthly credit budget is a setting of the user's, not something read from the
+account, which may report no limit.
+
 ## Data sources
 
 Details and evidence are in
@@ -25,8 +28,13 @@ Details and evidence are in
 |---|---|---|
 | OpenTelemetry from CLI, VS Code and SDK apps | Pushed while the tool runs | Latency, tool calls, errors, live view |
 | CLI session database and session logs | Read from disk, also after the fact | Credits, tokens, history |
-| VS Code chat session files | Read from disk | Credits and tokens for VS Code Chat |
-| GitHub APIs | Polled | Quota and billed usage, including other machines |
+| VS Code chat session files | Read from disk | History from the older VS Code chat harness |
+| Copilot SDK quota call | Asked on demand | Entitlement and reset date |
+| Copilot quota endpoint (undocumented) | Polled with a token for the account | GitHub's own total of credits used this month |
+| GitHub APIs | Polled | Billed usage, where the account's role allows |
+
+Current VS Code Chat (the agent host) writes the same files and telemetry as the
+CLI, so one adapter covers both.
 
 ## Shape
 
@@ -58,7 +66,8 @@ flowchart LR
 
 ## Constraints
 
-- Local only: nothing is sent off the machine, and services listen on `127.0.0.1`.
+- Local only: no usage data is sent off the machine, only requests to GitHub for
+  its own figures. Services listen on `127.0.0.1`.
 - No prompts, responses, tool arguments or results, or file contents are stored
   ([ADR-0004](adr/adr-0004-do-not-store-conversation-content.md)).
 - Local files are undocumented formats that change between releases. An adapter
@@ -74,5 +83,6 @@ flowchart LR
 | Which implementation language? | TypeScript and Python are the candidates |
 | Keep the OpenTelemetry Collector? | Needed only if the app does not receive OTLP itself |
 | How is a record's account known? | An SDK app can be billed to a different account from the CLI |
+| How does the collector authenticate to GitHub? | The `gh` login works. Its token has wider scopes than reading a quota needs |
 | How long is data kept? | Also unknown: how long Copilot keeps its own files |
 | Which alerts first? | Candidates: credit budget, unusual spend, collection stopped |
