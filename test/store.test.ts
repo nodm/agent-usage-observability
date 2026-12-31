@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { chmodSync, mkdirSync, statSync } from "node:fs";
 import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { test, type TestContext } from "node:test";
 import { openStore } from "../src/store/store.ts";
 import { madeUpCall, seconds, temporaryDirectory } from "./helpers.ts";
@@ -119,4 +120,102 @@ test("months are UTC months whatever the time zone", async (t) => {
       [["2030-03", 1], ["2030-04", 1]],
     );
   }
+});
+
+// The schema as version 1 made it, to upgrade from.
+function version1Database(directory: string): void {
+  const db = new DatabaseSync(join(directory, "usage.db"));
+  db.exec(`
+    CREATE TABLE model_call (
+      id TEXT PRIMARY KEY, request_id TEXT, time BIGINT NOT NULL, source TEXT NOT NULL,
+      session TEXT NOT NULL, agent TEXT, kind TEXT NOT NULL, model TEXT NOT NULL,
+      input_tokens BIGINT NOT NULL, output_tokens BIGINT NOT NULL,
+      cache_read_tokens BIGINT NOT NULL, cache_write_tokens BIGINT NOT NULL,
+      reasoning_tokens BIGINT, duration_ms BIGINT NOT NULL, nano_aiu BIGINT
+    );
+    CREATE TABLE log_file (
+      path TEXT PRIMARY KEY, size BIGINT NOT NULL, modified_ms BIGINT NOT NULL, start_time BIGINT
+    );
+    CREATE VIEW usage_call AS
+      SELECT *, strftime('%Y-%m', time, 'unixepoch') AS month, nano_aiu / 1e9 AS credits FROM model_call;
+    INSERT INTO model_call VALUES ('request:made-up-1', 'made-up-1', ${seconds("2030-03-10T12:00:00Z")}, 'cli',
+      'made-up-session', NULL, 'call', 'made-up-model', 100, 20, 60, 30, 5, 900, 1500000000);
+    INSERT INTO log_file VALUES ('a', 10, 1900000000000, NULL);
+    PRAGMA user_version = 1;
+  `);
+  db.close();
+}
+
+test("a database from version 1 is upgraded and keeps its records", async (t) => {
+  const directory = temporaryDirectory(t);
+  version1Database(directory);
+  // Twice: the second time it is already up to date.
+  for (const time of [1, 2]) {
+    const usage = await openStore(directory);
+    const [totals, ...rest] = await usage.monthlyTotals();
+    assert.deepEqual(rest, [], `open ${time}`);
+    assert.equal(totals?.month, "2030-03");
+    assert.equal(totals?.calls, 1);
+    assert.equal(totals?.credits, 1.5);
+    assert.deepEqual(await usage.logState("a"), state);
+    assert.equal((await usage.budgetStatus()).budgetCredits, null);
+    await usage.close();
+  }
+});
+
+const thisMonthStart = (): number => {
+  const now = new Date();
+  return Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1) / 1000;
+};
+
+const call = (n: number, time: number, credits: number | null) =>
+  madeUpCall({ id: `request:made-up-${n}`, time, nanoAiu: credits === null ? null : credits * 1e9 });
+
+test("the budget can be set, changed and removed", async (t) => {
+  const usage = await store(t);
+  await usage.saveBudget(1000);
+  await usage.saveBudget(2000);
+  assert.equal((await usage.budgetStatus()).budgetCredits, 2000);
+  await usage.saveBudget(null);
+  const status = await usage.budgetStatus();
+  assert.equal(status.budgetCredits, null);
+  assert.equal(status.remainingCredits, null);
+  assert.equal(status.percentUsed, null);
+});
+
+test("with no records nothing is used", async (t) => {
+  const usage = await store(t);
+  await usage.saveBudget(1000);
+  assert.deepEqual(await usage.budgetStatus(), {
+    usedCredits: 0,
+    budgetCredits: 1000,
+    remainingCredits: 1000,
+    percentUsed: 0,
+    callsWithUnknownCredits: 0,
+    newestCallTime: null,
+  });
+});
+
+test("only the current UTC month counts against the budget", async (t) => {
+  const usage = await store(t);
+  const start = thisMonthStart();
+  await usage.saveLog("a", [call(1, start - 1, 500), call(2, start, 700), call(3, start, null)], state);
+  await usage.saveBudget(1000);
+  assert.deepEqual(await usage.budgetStatus(), {
+    usedCredits: 700,
+    budgetCredits: 1000,
+    remainingCredits: 300,
+    percentUsed: 70,
+    callsWithUnknownCredits: 1,
+    newestCallTime: start,
+  });
+});
+
+test("usage over the budget leaves a negative remainder", async (t) => {
+  const usage = await store(t);
+  await usage.saveLog("a", [call(1, thisMonthStart(), 1500)], state);
+  await usage.saveBudget(1000);
+  const status = await usage.budgetStatus();
+  assert.equal(status.percentUsed, 150);
+  assert.equal(status.remainingCredits, -500);
 });

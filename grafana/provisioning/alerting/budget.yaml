@@ -1,0 +1,59 @@
+# Shown in Grafana only: no contact point or notification policy is set.
+apiVersion: 1
+
+groups:
+  - orgId: 1
+    name: budget
+    folder: Usage
+    interval: 1m
+    rules:
+      - uid: budget-70
+        title: "AI credit budget: 70% used"
+        condition: B
+        for: 0s
+        # Without a budget the query returns no rows. An empty value would fire.
+        noDataState: OK
+        execErrState: Error
+        annotations:
+          summary: This month's AI credits have reached 70% of your budget.
+        data:
+          - refId: A
+            datasourceUid: usage
+            relativeTimeRange: { from: 600, to: 0 }
+            model:
+              refId: A
+              queryType: table
+              queryText: &sql70 SELECT percent_used FROM budget_status WHERE percent_used IS NOT NULL
+              rawQueryText: *sql70
+          - refId: B
+            datasourceUid: __expr__
+            relativeTimeRange: { from: 0, to: 0 }
+            model:
+              refId: B
+              type: math
+              expression: $A >= 70
+      - uid: budget-90
+        title: "AI credit budget: 90% used"
+        condition: B
+        for: 0s
+        # Without a budget the query returns no rows. An empty value would fire.
+        noDataState: OK
+        execErrState: Error
+        annotations:
+          summary: This month's AI credits have reached 90% of your budget.
+        data:
+          - refId: A
+            datasourceUid: usage
+            relativeTimeRange: { from: 600, to: 0 }
+            model:
+              refId: A
+              queryType: table
+              queryText: &sql90 SELECT percent_used FROM budget_status WHERE percent_used IS NOT NULL
+              rawQueryText: *sql90
+          - refId: B
+            datasourceUid: __expr__
+            relativeTimeRange: { from: 0, to: 0 }
+            model:
+              refId: B
+              type: math
+              expression: $A >= 90
