@@ -22,5 +22,5 @@
 
 ## 4. Conclude
 
-- [ ] 4.1 Find how long Copilot keeps session files and database rows
+- [x] 4.1 Find how long Copilot keeps session files and database rows
 - [ ] 4.2 Update the findings and check that ADR-0003 still holds

@@ -27,8 +27,9 @@ Details and evidence are in
 | Source | How it arrives | Good for |
 |---|---|---|
 | OpenTelemetry from CLI, VS Code and SDK apps | Pushed while the tool runs | Latency, tool calls, errors, live view |
-| CLI session database and session logs | Read from disk, also after the fact | Credits, tokens, history |
-| VS Code chat session files | Read from disk | History from the older VS Code chat harness |
+| CLI session logs | Read from disk, also after the fact | Credits, tokens |
+| CLI session database (later) | Read from disk | Older history, checking totals |
+| VS Code chat session files (later) | Read from disk | History from the older VS Code chat harness |
 | Copilot SDK quota call | Asked on demand | Entitlement and reset date |
 | Copilot quota endpoint (undocumented) | Polled with a token for the account | GitHub's own total of credits used this month |
 | GitHub APIs | Polled | Billed usage, where the account's role allows |
@@ -36,17 +37,30 @@ Details and evidence are in
 Current VS Code Chat (the agent host) writes the same files and telemetry as the
 CLI, so one adapter covers both.
 
+Iteration 1 takes usage from the session logs, not the database
+([ADR-0006](adr/adr-0006-read-usage-from-session-logs-first.md)).
+
 ## Shape
 
 A SQL event store that this project owns is the source of truth, with Grafana as
 the first user interface
 ([ADR-0003](adr/adr-0003-event-store-as-source-of-truth.md)).
 
+The application is written in TypeScript
+([ADR-0007](adr/adr-0007-write-the-application-in-typescript.md)). The store is
+SQLite, reached only through one storage module, and dashboards read database
+views, so that PostgreSQL can replace it
+([ADR-0008](adr/adr-0008-store-records-in-sqlite.md)).
+
+The collector and Grafana run as two rootless Podman containers. The collector
+reads the session logs every 5 minutes, with no network access
+([ADR-0009](adr/adr-0009-run-the-collector-and-grafana-in-podman.md)).
+
 ```mermaid
 flowchart LR
   subgraph sources[GitHub Copilot]
     otel[OpenTelemetry]
-    files[Local databases and logs]
+    files[Local session logs]
     api[GitHub APIs]
   end
   subgraph app[This project]
@@ -79,10 +93,8 @@ flowchart LR
 
 | Question | Notes |
 |---|---|
-| Which database engine? | Has to work as a Grafana data source |
-| Which implementation language? | TypeScript and Python are the candidates |
 | Keep the OpenTelemetry Collector? | Needed only if the app does not receive OTLP itself |
 | How is a record's account known? | An SDK app can be billed to a different account from the CLI |
 | How does the collector authenticate to GitHub? | The `gh` login works. Its token has wider scopes than reading a quota needs |
-| How long is data kept? | Also unknown: how long Copilot keeps its own files |
+| How long is data kept? | Copilot keeps its own until a session is deleted, which also removes its usage records |
 | Which alerts first? | Candidates: credit budget, unusual spend, collection stopped |

@@ -47,6 +47,22 @@ same runtime as the CLI.
 
 `turns` and most events hold prompts, responses, tool arguments or file contents.
 
+### Database and logs compared
+
+CLI home, matched on session, tokens and credits: **seen**
+
+- The logs have `session.usage_record` events from October 2026. The database has
+  usage rows from July, so it is the one of the two to use for older history.
+- Context compaction calls have no usage record in the logs. Their tokens and
+  credits are in `session.compaction_complete`. All 38 database compaction rows
+  since November matched such an event, and they were the only database rows
+  since November with no usage record.
+- Those calls held about 2% of the month's credits in the database, so a log
+  reader that skips compaction undercounts.
+
+The first implementation reads the logs only
+([ADR-0006](../adr/adr-0006-read-usage-from-session-logs-first.md)).
+
 ### SDK apps
 
 An app that sets its own base directory keeps session logs there, with no
@@ -163,6 +179,34 @@ One month, compared with GitHub's figure for the same account:
 So local records can carry a budget alert, provided every source is read and
 usage is attributed to the right account. The remaining gap is unexplained.
 
+## How long data is kept
+
+Nothing found expires session data by age with default settings. It goes when
+someone, or a program, deletes it. Process logs are the exception.
+
+| Data | What removes it | Evidence |
+|---|---|---|
+| CLI home: session folders | Deleting the session, including with `/session prune` or `/session delete`. Nothing expires them (`copilot help sessions`) | **docs** |
+| CLI database: the session's rows, usage rows included | Deleting the session | **seen** |
+| CLI process logs | Age over 7 days, or not among the newest 50 | **docs** |
+| SDK app session logs | The app calling `deleteSession`. An optional idle timeout, off by default, cleans up sessions; the documentation does not say that it removes files | **docs** |
+| VS Code chat session files (older harness) | Deleting chats. The list VS Code keeps is capped at 400 sessions, but the code that trims it does not delete files | source code |
+| VS Code agent host sessions | Deleting the session. A preview setting, off by default, deletes some completed sessions after a grace period | **docs** |
+
+Deletion was tested in a throwaway CLI home with a local stub model: one prompt,
+then `deleteSession` from the SDK. The session folder and its rows in `sessions`,
+`turns`, `assistant_usage_events` and `search_index` were all gone. So **credits
+already spent disappear from local totals when a session is deleted**, while
+GitHub's own figure keeps them.
+
+On this machine the oldest files are months old: CLI session folders from
+February 2026, database sessions from May, database usage rows from July, and VS
+Code chat files from July 2025. **seen** Why the usage rows start later than the
+sessions was not checked.
+
+Not tested: `/session prune` itself, what rewinding a session does to its usage
+records, and whether deleting a chat in VS Code removes the agent host's files.
+
 ## Also available
 
 Copilot hooks run a command on events such as `sessionStart`, `preToolUse`,
@@ -181,6 +225,8 @@ that the logs lack.
 6. A budget for alerts has to be set by the user, because the account may report
    none. Usage against it is summed from the local records, and checked against
    GitHub's figure where that can be read.
+7. The event store has to keep its own copy of each record, and collect it before
+   the session is deleted.
 
 ## References
 
@@ -188,5 +234,8 @@ that the logs lack.
 - https://docs.github.com/en/rest/copilot/copilot-usage-metrics
 - https://docs.github.com/en/copilot/reference/hooks-configuration
 - https://code.visualstudio.com/docs/agents/guides/monitoring-agents
+- https://code.visualstudio.com/docs/agents/run/sessions/manage-sessions
+- https://docs.github.com/en/copilot/how-tos/copilot-sdk/features/session-persistence
+- https://github.com/microsoft/vscode/blob/main/src/vs/workbench/contrib/chat/common/model/chatSessionStore.ts
 - https://github.com/github/copilot-sdk/blob/main/docs/observability/opentelemetry.md
-- `copilot help monitoring`
+- `copilot help monitoring`, `copilot help sessions`
