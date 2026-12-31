@@ -34,16 +34,16 @@ None.
 ## Impact
 
 - The first application code, in TypeScript
-  ([ADR-0007](../../../docs/adr/adr-0007-write-the-application-in-typescript.md)),
+  ([ADR-0007](../../../../docs/adr/adr-0007-write-the-application-in-typescript.md)),
   with a SQLite store
-  ([ADR-0008](../../../docs/adr/adr-0008-store-records-in-sqlite.md)).
+  ([ADR-0008](../../../../docs/adr/adr-0008-store-records-in-sqlite.md)).
 - Development dependencies only: the TypeScript compiler and Node.js types.
 - Reads Copilot's session logs, without changing them
-  ([ADR-0006](../../../docs/adr/adr-0006-read-usage-from-session-logs-first.md)).
+  ([ADR-0006](../../../../docs/adr/adr-0006-read-usage-from-session-logs-first.md)).
 - Writes a database in the user's data directory, outside the repository.
 - Needs Podman and `podman-compose`. Restarting after a reboot uses Podman's own
   systemd service
-  ([ADR-0009](../../../docs/adr/adr-0009-run-the-collector-and-grafana-in-podman.md)).
+  ([ADR-0009](../../../../docs/adr/adr-0009-run-the-collector-and-grafana-in-podman.md)).
 
 ## Out of scope
 
