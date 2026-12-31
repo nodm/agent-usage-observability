@@ -143,9 +143,15 @@ podman-compose down
 podman-compose up -d
 ```
 
-After changing the code, or after getting a newer version, add `--build` to the
-`up` command. A newer version may upgrade the database when the collector starts,
-so [back it up](#your-data) first.
+After changing the code, or after getting a newer version, rebuild and recreate
+the containers. Without `down`, the image is rebuilt and the old containers keep
+running. A newer version may upgrade the database when the collector starts, so
+[back it up](#your-data) first.
+
+```bash
+podman-compose down
+podman-compose up -d --build
+```
 
 ## Starting after a reboot
 

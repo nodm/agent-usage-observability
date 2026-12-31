@@ -15,7 +15,6 @@ const dashboard = JSON.parse(
 
 const now = new Date();
 const monthStart = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1) / 1000;
-const month = now.toISOString().slice(0, 7);
 
 const alerting = readFileSync(new URL("../grafana/provisioning/alerting/budget.yaml", import.meta.url), "utf8");
 const ruleQueries = [...alerting.matchAll(/queryText: &\w+ (.+)$/gm)].map((match) => match[1]!);
@@ -59,7 +58,7 @@ test("the panels show the current month against the budget", async (t) => {
   assert.deepEqual(shown["Budget used (this month)"], [{ percent_used: 150 }]);
   assert.deepEqual(shown["Credits used (this month)"], [{ used_credits: 1500 }]);
   assert.deepEqual(shown["Credits remaining (this month)"], [{ remaining_credits: -500 }]);
-  assert.deepEqual(shown["Credits per day (UTC)"], [{ day: `${month}-01`, "AI credits": 1500 }]);
+  assert.deepEqual(shown["Credits per day of this month (UTC)"], [{ day: "01", "AI credits": 1500 }]);
   assert.deepEqual(shown["Credits by model (this month)"], [
     { model: "made-up-large", "AI credits": 1200 },
     { model: "made-up-small", "AI credits": 300 },
@@ -89,7 +88,7 @@ test("the panels work with no records and no budget", async (t) => {
   assert.deepEqual(shown["Budget used (this month)"], [{ percent_used: null }]);
   assert.deepEqual(shown["Credits used (this month)"], [{ used_credits: 0 }]);
   assert.deepEqual(shown["Credits remaining (this month)"], [{ remaining_credits: null }]);
-  assert.deepEqual(shown["Credits per day (UTC)"], []);
+  assert.deepEqual(shown["Credits per day of this month (UTC)"], []);
   assert.deepEqual(shown["Usage by model (this month)"], []);
   assert.deepEqual(shown["Newest recorded call (UTC)"], [{ newest_call: null }]);
 });
