@@ -3,7 +3,7 @@
 See [proposal.md](proposal.md) for motivation and the specs for behaviour.
 
 - The collector has no network access
-  ([ADR-0009](../../../docs/adr/adr-0009-run-the-collector-and-grafana-in-podman.md)).
+  ([ADR-0009](../../../../docs/adr/adr-0009-run-the-collector-and-grafana-in-podman.md)).
 - `GET /copilot_internal/user` holds
   `quota_snapshots.premium_interactions.credits_used`, `quota_reset_date_utc` and
   `login`. It is undocumented. Its figure has matched the one VS Code shows.

@@ -25,4 +25,4 @@
 ## 5. Check against real usage
 
 - [x] 5.1 Ask the user, then back up the database and rebuild the containers; verify records and monthly totals are unchanged
-- [ ] 5.2 Ask the user, then add the setting and install the service; verify the dashboard's GitHub figure matches the one VS Code shows
+- [x] 5.2 Ask the user, then add the setting and install the service; verify the dashboard's GitHub figure matches the one VS Code shows

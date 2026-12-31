@@ -49,8 +49,9 @@ and per source. It SHALL show calls, credits and tokens, in millions, per model.
 - **THEN** the dashboard shows no credits used, without an error
 
 ### Requirement: The dashboard compares usage with the budget
-The system SHALL show on the dashboard the percentage of the budget used, the
-credits remaining and the state of each budget alert.
+The system SHALL show on the dashboard the percentage of the budget used and the
+credits remaining, from the same figure the alerts count, say which figure that
+is, and show the state of each budget alert.
 
 #### Scenario: Budget set
 - **WHEN** a budget is set
@@ -64,6 +65,10 @@ credits remaining and the state of each budget alert.
 - **WHEN** no budget is set
 - **THEN** the dashboard says so instead of showing a percentage or a remainder
 
+#### Scenario: Figure goes old
+- **WHEN** fetching has stopped working
+- **THEN** the dashboard shows that the local total is now counted
+
 ### Requirement: The dashboard shows how complete its figures are
 The system SHALL show on the dashboard the number of this month's calls with
 unknown AI credits and the time of the newest recorded call.
@@ -75,3 +80,15 @@ unknown AI credits and the time of the newest recorded call.
 #### Scenario: Old data
 - **WHEN** nothing has been collected for some days
 - **THEN** the time of the newest recorded call shows it
+
+### Requirement: The dashboard shows GitHub's figure
+The system SHALL show on the dashboard GitHub's figure for the current month,
+when it was fetched, and the difference between it and the local total.
+
+#### Scenario: Figure fetched
+- **WHEN** a figure has been fetched this month
+- **THEN** it is shown with its fetch time and the difference
+
+#### Scenario: Not configured
+- **WHEN** no figure was ever fetched
+- **THEN** the dashboard says so, without an error
