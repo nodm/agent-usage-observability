@@ -1,0 +1,12 @@
+apiVersion: 1
+
+datasources:
+  - name: Usage
+    uid: usage
+    type: frser-sqlite-datasource
+    access: proxy
+    isDefault: true
+    jsonData:
+      path: /data/usage.db
+      # Waits for the collector's write to finish instead of failing.
+      pathOptions: _pragma=busy_timeout(5000)

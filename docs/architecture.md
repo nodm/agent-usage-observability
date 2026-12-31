@@ -1,6 +1,7 @@
 # Architecture
 
-Status: draft. Nothing is built yet.
+Status: draft. Built: the collection of model calls from session logs, and
+monthly totals. Not built: other sources, tool calls, dashboards and alerts.
 
 ## Goals
 
@@ -14,7 +15,9 @@ GitHub Copilot, for one developer on one machine
 ([ADR-0002](adr/adr-0002-start-with-github-copilot-for-one-local-developer.md)).
 
 One Copilot account is tracked for now. Usage billed to other accounts is left out
-of totals and budgets.
+of totals and budgets. Which account a record belongs to is decided by the
+directories the user lists, each optionally from a start time
+([ADR-0010](adr/adr-0010-assign-records-to-an-account-by-source-directory.md)).
 
 The monthly credit budget is a setting of the user's, not something read from the
 account, which may report no limit.
@@ -27,8 +30,9 @@ Details and evidence are in
 | Source | How it arrives | Good for |
 |---|---|---|
 | OpenTelemetry from CLI, VS Code and SDK apps | Pushed while the tool runs | Latency, tool calls, errors, live view |
-| CLI session database and session logs | Read from disk, also after the fact | Credits, tokens, history |
-| VS Code chat session files | Read from disk | History from the older VS Code chat harness |
+| CLI session logs | Read from disk, also after the fact | Credits, tokens |
+| CLI session database (later) | Read from disk | Older history, checking totals |
+| VS Code chat session files (later) | Read from disk | History from the older VS Code chat harness |
 | Copilot SDK quota call | Asked on demand | Entitlement and reset date |
 | Copilot quota endpoint (undocumented) | Polled with a token for the account | GitHub's own total of credits used this month |
 | GitHub APIs | Polled | Billed usage, where the account's role allows |
@@ -36,17 +40,42 @@ Details and evidence are in
 Current VS Code Chat (the agent host) writes the same files and telemetry as the
 CLI, so one adapter covers both.
 
+Iteration 1 takes usage from the session logs, not the database
+([ADR-0006](adr/adr-0006-read-usage-from-session-logs-first.md)).
+
 ## Shape
 
 A SQL event store that this project owns is the source of truth, with Grafana as
 the first user interface
 ([ADR-0003](adr/adr-0003-event-store-as-source-of-truth.md)).
 
+The application is written in TypeScript
+([ADR-0007](adr/adr-0007-write-the-application-in-typescript.md)). The store is
+SQLite, reached only through one storage module, and dashboards read database
+views, so that PostgreSQL can replace it
+([ADR-0008](adr/adr-0008-store-records-in-sqlite.md)).
+
+The collector and Grafana run as two rootless Podman containers. The collector
+reads the session logs every 5 minutes, with no network access
+([ADR-0009](adr/adr-0009-run-the-collector-and-grafana-in-podman.md)).
+
+Built so far:
+
+- The log adapter reads each configured Copilot directory and copies only the
+  fields of a record. A log it does not understand is reported.
+- The storage module keeps one record per model call, keyed by GitHub's request
+  ID, or by the event ID when there is none. Records stay after their session is
+  deleted.
+- The `usage_call` view gives each call its UTC month and AI credits. The
+  `totals` command reads it, and dashboards will.
+- Grafana runs on `127.0.0.1`, port 3300 by default, with the view's database as a data source. It
+  downloads its SQLite plugin once and otherwise sends nothing.
+
 ```mermaid
 flowchart LR
   subgraph sources[GitHub Copilot]
     otel[OpenTelemetry]
-    files[Local databases and logs]
+    files[Local session logs]
     api[GitHub APIs]
   end
   subgraph app[This project]
@@ -79,10 +108,7 @@ flowchart LR
 
 | Question | Notes |
 |---|---|
-| Which database engine? | Has to work as a Grafana data source |
-| Which implementation language? | TypeScript and Python are the candidates |
 | Keep the OpenTelemetry Collector? | Needed only if the app does not receive OTLP itself |
-| How is a record's account known? | An SDK app can be billed to a different account from the CLI |
 | How does the collector authenticate to GitHub? | The `gh` login works. Its token has wider scopes than reading a quota needs |
-| How long is data kept? | Also unknown: how long Copilot keeps its own files |
+| How long is data kept? | Copilot keeps its own until a session is deleted, which also removes its usage records |
 | Which alerts first? | Candidates: credit budget, unusual spend, collection stopped |
