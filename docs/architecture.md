@@ -13,6 +13,9 @@ Status: draft. Nothing is built yet.
 GitHub Copilot, for one developer on one machine
 ([ADR-0002](adr/adr-0002-start-with-github-copilot-for-one-local-developer.md)).
 
+One Copilot account is tracked for now. Usage billed to other accounts is left out
+of totals and budgets.
+
 ## Data sources
 
 Details and evidence are in
@@ -70,5 +73,6 @@ flowchart LR
 | Which database engine? | Has to work as a Grafana data source |
 | Which implementation language? | TypeScript and Python are the candidates |
 | Keep the OpenTelemetry Collector? | Needed only if the app does not receive OTLP itself |
+| How is a record's account known? | An SDK app can be billed to a different account from the CLI |
 | How long is data kept? | Also unknown: how long Copilot keeps its own files |
 | Which alerts first? | Candidates: credit budget, unusual spend, collection stopped |

@@ -10,9 +10,8 @@
 
 ## 2. Needs the maintainer
 
-- [ ] 2.1 Grant `gh` the `user` scope and check what the billing endpoints return
-- [ ] 2.2 Sign `gh` in to the account the CLI uses and try the quota endpoint
-- [ ] 2.3 Chat once in VS Code with each harness in use, then check which files and signals record it
+- [ ] 2.1 Sign `gh` in to the account the CLI uses and try the quota endpoint
+- [ ] 2.2 Chat once in VS Code with each harness in use, then check which files and signals record it
 
 ## 3. Controlled captures (use AI credits)
 
