@@ -159,3 +159,11 @@ The system MUST NOT create, change or delete anything in a source directory.
 #### Scenario: After collecting
 - **WHEN** a source directory is collected
 - **THEN** its files are the same as before
+
+### Requirement: Records survive an upgrade
+The system SHALL bring a database made by an earlier version up to date by
+itself, keeping every record.
+
+#### Scenario: Database from the version before
+- **WHEN** a newer version first opens a database that holds records
+- **THEN** the same records, with the same monthly totals, are there afterwards

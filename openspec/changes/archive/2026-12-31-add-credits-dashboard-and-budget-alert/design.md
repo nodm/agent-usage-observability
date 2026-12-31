@@ -6,11 +6,11 @@ See [proposal.md](proposal.md) for motivation and the specs for behaviour.
   database. There is no upgrade path yet, and the database can be the only copy
   of usage from deleted sessions.
 - Dashboards and alerts read views, and date arithmetic stays in the views
-  ([ADR-0008](../../../docs/adr/adr-0008-store-records-in-sqlite.md), which also
+  ([ADR-0008](../../../../docs/adr/adr-0008-store-records-in-sqlite.md), which also
   records that an alert rule over a view evaluated and fired).
 - Grafana has the database read-only. Only `provisioning/datasources` is mounted.
 - Dashboards and alert rules are provisioned from files
-  ([ADR-0009](../../../docs/adr/adr-0009-run-the-collector-and-grafana-in-podman.md)).
+  ([ADR-0009](../../../../docs/adr/adr-0009-run-the-collector-and-grafana-in-podman.md)).
 
 ## Goals / Non-Goals
 
