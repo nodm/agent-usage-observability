@@ -1,0 +1,63 @@
+## Purpose
+
+Lets the user set a monthly AI credit budget and see an alert before the usage
+collected for the month uses it up.
+
+## ADDED Requirements
+
+### Requirement: The budget is a local setting
+The system SHALL take the monthly budget, in AI credits, from an optional setting
+in the user's configuration. A change SHALL take effect when the collector next
+starts.
+
+#### Scenario: Budget set
+- **WHEN** the configuration holds a budget and the collector starts
+- **THEN** usage is compared with that budget
+
+#### Scenario: Budget removed
+- **WHEN** the budget is removed from the configuration and the collector starts
+- **THEN** there is no budget, and the earlier value is not used
+
+#### Scenario: Invalid budget
+- **WHEN** the budget is not a number above zero
+- **THEN** the system says what is wrong, stores nothing and exits with a failure
+
+### Requirement: Alerts when the budget is running out
+The system SHALL raise one alert when the known AI credits of the current UTC
+month reach 70% of the budget, and another when they reach 90%.
+
+#### Scenario: Below both thresholds
+- **WHEN** the month's credits are below 70% of the budget
+- **THEN** neither alert is firing
+
+#### Scenario: First threshold
+- **WHEN** collected usage brings the month to 70% of the budget or more, but below 90%
+- **THEN** the 70% alert is firing within about 10 minutes, and the 90% alert is not
+
+#### Scenario: Second threshold
+- **WHEN** the month's credits reach 90% of the budget
+- **THEN** both alerts are firing
+
+#### Scenario: New month
+- **WHEN** a new UTC month begins
+- **THEN** the alerts of the month before stop firing
+
+### Requirement: No alert without something to compare
+The system SHALL NOT raise a budget alert, or report a failure, when there is no
+budget or no usage in the current month.
+
+#### Scenario: No budget
+- **WHEN** no budget is set
+- **THEN** neither alert is firing or in error
+
+#### Scenario: No usage yet
+- **WHEN** a budget is set and the month has no records
+- **THEN** neither alert is firing or in error
+
+### Requirement: Alerts stay on the machine
+The system SHALL show alerts in Grafana and MUST NOT send them, or any usage
+figure, off the machine.
+
+#### Scenario: Alert fires
+- **WHEN** a budget alert starts firing
+- **THEN** its state is visible in Grafana, and no message is sent anywhere

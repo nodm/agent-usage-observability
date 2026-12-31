@@ -5,12 +5,13 @@ dashboards and metrics, and raises alerts. Everything runs on your own machine.
 
 ## Status
 
-The first collector works: it reads Copilot's session logs, stores one record per
-model call and shows monthly totals. There are no dashboards or alerts yet.
+The first collector works: it reads Copilot's session logs and stores one record
+per model call. It shows monthly totals, a dashboard of this month's AI credits
+and alerts against a monthly budget.
 
 | Iteration | Scope | State |
 |---|---|---|
-| 1 | GitHub Copilot: CLI, VS Code Chat, apps built on the Copilot SDK; GitHub APIs where the account allows | Collection and monthly totals |
+| 1 | GitHub Copilot: CLI, VS Code Chat, apps built on the Copilot SDK; GitHub APIs where the account allows | Collection, monthly totals, credits dashboard and budget alerts |
 | Later | Claude Code, Claude Agent SDK, Codex, Antigravity and others | Not started |
 
 ## Setup
@@ -33,7 +34,7 @@ This starts two containers:
   network access and can only read them. Deleting a Copilot session removes its
   usage, so anything newer than the last pass is lost with it.
 - **grafana** runs on <http://127.0.0.1:3300> with the usage database as its data
-  source, and no dashboards yet. Sign in as `admin` with password `admin`, and
+  source, a dashboard and two budget alerts. Sign in as `admin` with password `admin`, and
   set a new password when asked. Grafana answers only as `127.0.0.1` and redirects
   other host names there, `localhost` included.
 
@@ -45,6 +46,29 @@ echo GRAFANA_PORT=3400 >> .env
 podman-compose down
 podman-compose up -d
 ```
+
+## Dashboard and alerts
+
+The dashboard is **Copilot AI credits**, in the **Usage** folder, or at
+<http://127.0.0.1:3300/d/copilot-credits>. It shows the current calendar month in
+UTC: credits used against your budget, credits per day, model and source, and
+calls and tokens per model. It also shows how many calls have unknown credits and
+when the newest recorded call was made. `totals` still shows earlier months.
+
+Set `monthlyCreditBudget` in the [configuration](#configuration) to compare usage
+with a budget. Two alerts then fire when the month reaches 70% and 90% of it.
+
+- Alerts are shown in Grafana only. Nothing is sent by email or chat, so look at
+  the dashboard or at **Alerting** to see them.
+- Only the configured directories are counted. Usage from other machines, on
+  github.com or by other tools is missing, so GitHub's figure can be higher.
+- Calls with unknown credits are not in any credit figure.
+- If collection stops, the total stops rising and no alert follows. Check the time
+  of the newest recorded call.
+
+The dashboard and the alert rules are files in
+[`grafana/provisioning/`](grafana/provisioning/). Change them there: Grafana does
+not save changes to them.
 
 ## Commands
 
@@ -67,7 +91,7 @@ gives an empty folder. A new CLI installation is reported until its first sessio
 
 The file is optional: `~/.config/agent-usage-observability/config.json`, or under
 `$XDG_CONFIG_HOME`. Without it, the Copilot CLI home is collected under the name
-`cli`.
+`cli` and there is no budget.
 
 List the Copilot directories of the one account whose usage you want to count.
 Nothing in a log says which account was billed, so every session in a listed
@@ -76,6 +100,7 @@ directory is counted
 
 ```json
 {
+  "monthlyCreditBudget": 1000,
   "sources": [
     { "name": "cli", "directory": "~/.copilot" },
     { "name": "app", "directory": "/sources/app", "startTime": "2030-01-31T09:00:00Z" }
@@ -85,11 +110,18 @@ directory is counted
 
 | Setting | Meaning |
 |---|---|
+| `monthlyCreditBudget` | Optional. AI credits per calendar month in UTC, above zero, that the dashboard and alerts compare usage with. It is your own figure, not read from GitHub. |
 | `name` | Shown in the totals. Each source needs its own. Records keep the name they were stored under, so renaming a source splits its totals. |
 | `directory` | A Copilot directory, the one that holds `session-state`, as the collector sees it: the path inside the container. |
 | `startTime` | Optional. Earlier calls are ignored, for a directory that changed account. Set it before the directory is first collected: stored records stay. |
 
 A list replaces the default, so keep the `cli` entry in it.
+
+The collector reads the file when it starts, so restart it after a change:
+
+```bash
+podman-compose restart collector
+```
 
 ### Other sources
 
@@ -111,7 +143,9 @@ podman-compose down
 podman-compose up -d
 ```
 
-After changing the code, add `--build` to the `up` command.
+After changing the code, or after getting a newer version, add `--build` to the
+`up` command. A newer version may upgrade the database when the collector starts,
+so [back it up](#your-data) first.
 
 ## Starting after a reboot
 
@@ -132,7 +166,13 @@ Windows does.
 The usage database is `~/.local/share/agent-usage-observability/usage.db`, or
 under `$XDG_DATA_HOME`. It holds token counts, credits, models and session IDs,
 and no prompts, responses or file contents. It can be the only copy of usage from
-deleted sessions, so back it up.
+deleted sessions, so back it up. Stop the collector while you copy it:
+
+```bash
+podman-compose stop collector
+cp ~/.local/share/agent-usage-observability/usage.db ~/usage-backup.db
+podman-compose start collector
+```
 
 | Command | Removes |
 |---|---|

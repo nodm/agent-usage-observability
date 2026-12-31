@@ -1,7 +1,8 @@
 # Architecture
 
-Status: draft. Built: the collection of model calls from session logs, and
-monthly totals. Not built: other sources, tool calls, dashboards and alerts.
+Status: draft. Built: the collection of model calls from session logs, monthly
+totals, a credits dashboard and budget alerts. Not built: other sources, tool
+calls and other alerts.
 
 ## Goals
 
@@ -20,7 +21,8 @@ directories the user lists, each optionally from a start time
 ([ADR-0010](adr/adr-0010-assign-records-to-an-account-by-source-directory.md)).
 
 The monthly credit budget is a setting of the user's, not something read from the
-account, which may report no limit.
+account, which may report no limit
+([ADR-0011](adr/adr-0011-keep-the-budget-local-and-alerts-in-grafana.md)).
 
 ## Data sources
 
@@ -65,10 +67,15 @@ Built so far:
   fields of a record. A log it does not understand is reported.
 - The storage module keeps one record per model call, keyed by GitHub's request
   ID, or by the event ID when there is none. Records stay after their session is
-  deleted.
-- The `usage_call` view gives each call its UTC month and AI credits. The
-  `totals` command reads it, and dashboards will.
-- Grafana runs on `127.0.0.1`, port 3300 by default, with the view's database as a data source. It
+  deleted. It upgrades an older database when it opens it.
+- The collector saves the budget from the configuration when it starts.
+- Views carry the logic: `usage_call` gives each call its UTC month, day and AI
+  credits, `current_month_call` keeps this month's, and `budget_status` compares
+  them with the budget. The `totals` command, the dashboard and the alert rules
+  read them.
+- Grafana runs on `127.0.0.1`, port 3300 by default, with that database as a data
+  source. A dashboard of the current month and two alert rules, at 70% and 90% of
+  the budget, are provisioned from files. Alerts are shown in Grafana only. It
   downloads its SQLite plugin once and otherwise sends nothing.
 
 ```mermaid
@@ -111,4 +118,4 @@ flowchart LR
 | Keep the OpenTelemetry Collector? | Needed only if the app does not receive OTLP itself |
 | How does the collector authenticate to GitHub? | The `gh` login works. Its token has wider scopes than reading a quota needs |
 | How long is data kept? | Copilot keeps its own until a session is deleted, which also removes its usage records |
-| Which alerts first? | Candidates: credit budget, unusual spend, collection stopped |
+| Which alerts next? | The credit budget is built. Candidates: collection stopped, unusual spend |

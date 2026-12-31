@@ -1,4 +1,4 @@
-// Which directories are collected, and where the project keeps its files.
+// The user's settings, and where the project keeps its files.
 import { readFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { isAbsolute, join } from "node:path";
@@ -48,15 +48,40 @@ function parseSource(value: unknown, what: string, home: string): Source {
   return { name, directory: path, startTime: Math.floor(milliseconds / 1000) };
 }
 
-/** The configured sources, or the Copilot CLI home when there is no list. */
-export async function loadSources(configFile: string, home = homedir()): Promise<Source[]> {
+export type Config = {
+  sources: Source[];
+  /** In AI credits, or null when none is set. */
+  monthlyCreditBudget: number | null;
+};
+
+function parseSources(value: unknown, home: string): Source[] {
+  if (!Array.isArray(value) || value.length === 0) {
+    throw new ConfigError(`"sources" must be a list with at least one source`);
+  }
+  const result = value.map((source, index) => parseSource(source, `source ${index + 1}`, home));
+  const names = result.map((source) => source.name);
+  const repeated = names.find((name, index) => names.indexOf(name) !== index);
+  if (repeated !== undefined) throw new ConfigError(`two sources are named "${repeated}"`);
+  return result;
+}
+
+function parseBudget(value: unknown): number {
+  if (typeof value !== "number" || !Number.isFinite(value) || value <= 0) {
+    throw new ConfigError(`"monthlyCreditBudget" must be a number above zero`);
+  }
+  return value;
+}
+
+/** The configuration; without a list of sources, the Copilot CLI home. */
+export async function loadConfig(configFile: string, home = homedir()): Promise<Config> {
   const cliHome: Source[] = [{ name: "cli", directory: join(home, ".copilot"), startTime: null }];
+  const defaults: Config = { sources: cliHome, monthlyCreditBudget: null };
   let content: string;
   try {
     content = await readFile(configFile, "utf8");
   } catch (error) {
     const { code } = error as NodeJS.ErrnoException;
-    if (code === "ENOENT") return cliHome;
+    if (code === "ENOENT") return defaults;
     throw new ConfigError(`${configFile} cannot be read (${code})`);
   }
 
@@ -67,16 +92,12 @@ export async function loadSources(configFile: string, home = homedir()): Promise
     } catch (error) {
       throw new ConfigError(`not valid JSON: ${(error as Error).message}`);
     }
-    const { sources } = object(parsed, "the configuration", ["sources"]);
-    if (sources === undefined) return cliHome;
-    if (!Array.isArray(sources) || sources.length === 0) {
-      throw new ConfigError(`"sources" must be a list with at least one source`);
-    }
-    const result = sources.map((source, index) => parseSource(source, `source ${index + 1}`, home));
-    const names = result.map((source) => source.name);
-    const repeated = names.find((name, index) => names.indexOf(name) !== index);
-    if (repeated !== undefined) throw new ConfigError(`two sources are named "${repeated}"`);
-    return result;
+    const settings = object(parsed, "the configuration", ["sources", "monthlyCreditBudget"]);
+    const { sources, monthlyCreditBudget: budget } = settings;
+    return {
+      sources: sources === undefined ? cliHome : parseSources(sources, home),
+      monthlyCreditBudget: budget === undefined ? null : parseBudget(budget),
+    };
   } catch (error) {
     if (error instanceof ConfigError) throw new ConfigError(`${configFile}: ${error.message}`);
     throw error;

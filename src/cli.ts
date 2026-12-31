@@ -2,7 +2,7 @@ import { parseArgs } from "node:util";
 import { setTimeout as sleep } from "node:timers/promises";
 import type { Source } from "./adapters/copilot-logs/adapter.ts";
 import { collect } from "./collect.ts";
-import { ConfigError, loadSources, locations } from "./config.ts";
+import { ConfigError, loadConfig, locations } from "./config.ts";
 import { openStore, type Store } from "./store/store.ts";
 import { totalsTable } from "./totals-table.ts";
 
@@ -82,8 +82,10 @@ async function run(args: string[]): Promise<number> {
   let store: Store;
   try {
     // Before the store, so that nothing is made when the configuration is wrong.
-    sources = await loadSources(configFile);
+    const config = await loadConfig(configFile);
+    sources = config.sources;
     store = await openStore(dataDirectory);
+    await store.saveBudget(config.monthlyCreditBudget);
   } catch (error) {
     if (!stop) throw error;
     report(error);

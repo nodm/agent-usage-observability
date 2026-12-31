@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
-import { writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
-import { ConfigError, loadSources, locations } from "../src/config.ts";
+import { ConfigError, loadConfig, locations } from "../src/config.ts";
 import { seconds, temporaryDirectory } from "./helpers.ts";
 
 function configFile(t: TestContext, content: unknown): string {
@@ -15,8 +15,8 @@ const cliHome = [{ name: "cli", directory: "/made-up/home/.copilot", startTime: 
 
 test("without a configuration file the Copilot CLI home is read", async (t) => {
   const missing = join(temporaryDirectory(t), "config.json");
-  assert.deepEqual(await loadSources(missing, "/made-up/home"), cliHome);
-  assert.deepEqual(await loadSources(configFile(t, {}), "/made-up/home"), cliHome);
+  assert.deepEqual(await loadConfig(missing, "/made-up/home"), { sources: cliHome, monthlyCreditBudget: null });
+  assert.deepEqual((await loadConfig(configFile(t, {}), "/made-up/home")).sources, cliHome);
 });
 
 test("sources have a name, a directory and an optional start time", async (t) => {
@@ -26,7 +26,7 @@ test("sources have a name, a directory and an optional start time", async (t) =>
       { name: "app", directory: "/made-up/app", startTime: "2030-03-10T12:00:00+02:00" },
     ],
   });
-  assert.deepEqual(await loadSources(path, "/made-up/home"), [
+  assert.deepEqual((await loadConfig(path, "/made-up/home")).sources, [
     ...cliHome,
     { name: "app", directory: "/made-up/app", startTime: seconds("2030-03-10T10:00:00Z") },
   ]);
@@ -51,13 +51,29 @@ test("an invalid configuration says what is wrong", async (t) => {
   ];
   for (const [content, expected] of cases) {
     const path = configFile(t, content);
-    await assert.rejects(loadSources(path), (error: Error) => {
+    await assert.rejects(loadConfig(path), (error: Error) => {
       assert.ok(error instanceof ConfigError);
       assert.ok(error.message.startsWith(`${path}: `));
       assert.match(error.message, expected);
       return true;
     });
   }
+});
+
+test("the monthly budget is an optional number above zero", async (t) => {
+  assert.equal((await loadConfig(configFile(t, { monthlyCreditBudget: 1000.5 }))).monthlyCreditBudget, 1000.5);
+  assert.equal((await loadConfig(configFile(t, { sources: [{ name: "a", directory: "/a" }] }))).monthlyCreditBudget, null);
+  const invalid = ["0", "-1", '"1000"', "null", "true", "1e400", "[1000]"];
+  for (const value of invalid) {
+    const path = configFile(t, `{ "monthlyCreditBudget": ${value} }`);
+    await assert.rejects(loadConfig(path), /"monthlyCreditBudget" must be a number above zero/, value);
+  }
+});
+
+test("the example in the README is a valid configuration", async (t) => {
+  const readme = readFileSync(new URL("../README.md", import.meta.url), "utf8");
+  const example = /```json\n(.*?)```/s.exec(readme)?.[1] ?? "";
+  assert.equal((await loadConfig(configFile(t, example))).monthlyCreditBudget, 1000);
 });
 
 test("the files are in the user's configuration and data directories", () => {

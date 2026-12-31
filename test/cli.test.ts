@@ -4,6 +4,7 @@ import { existsSync, mkdirSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
 import { fileURLToPath } from "node:url";
+import { openStore } from "../src/store/store.ts";
 import { sessionStart, temporaryDirectory, usageRecord, writeLog } from "./helpers.ts";
 
 const CLI = fileURLToPath(new URL("../src/cli.ts", import.meta.url));
@@ -17,7 +18,13 @@ function setup(t: TestContext) {
     mkdirSync(join(home, ".config", "agent-usage-observability"), { recursive: true });
     writeFileSync(join(home, ".config", "agent-usage-observability", "config.json"), content);
   };
-  return { home, env, data, run, configure, cliHome: join(home, ".copilot") };
+  const budget = async () => {
+    const store = await openStore(data);
+    const { budgetCredits } = await store.budgetStatus();
+    await store.close();
+    return budgetCredits;
+  };
+  return { home, env, data, run, configure, budget, cliHome: join(home, ".copilot") };
 }
 
 test("collect stores the usage and totals shows it", (t) => {
@@ -56,6 +63,27 @@ test("collect fails when something cannot be read", (t) => {
   assert.equal(collected.status, 1);
   assert.match(collected.stderr, /events\.jsonl:2: line cannot be parsed/);
   assert.match(collected.stdout, /Added 1 calls/);
+});
+
+test("collect saves the budget, and removes it with the setting", async (t) => {
+  const { cliHome, run, configure, budget } = setup(t);
+  writeLog(cliHome, "made-up-session", [sessionStart()]);
+  configure('{ "monthlyCreditBudget": 1000 }');
+  assert.equal(run("collect").status, 0);
+  assert.equal(await budget(), 1000);
+  configure("{}");
+  assert.equal(run("collect").status, 0);
+  assert.equal(await budget(), null);
+});
+
+test("collect --every saves the budget when it starts", { timeout: 20_000 }, async (t) => {
+  const { env, cliHome, configure, budget } = setup(t);
+  writeLog(cliHome, "made-up-session", [sessionStart()]);
+  configure('{ "monthlyCreditBudget": 1000 }');
+  const child = spawn(process.execPath, [CLI, "collect", "--every", "1h"], { env });
+  t.after(() => child.kill("SIGKILL"));
+  await new Promise((resolve) => child.stdout.once("data", resolve));
+  assert.equal(await budget(), 1000);
 });
 
 test("a wrong configuration stores nothing", (t) => {
