@@ -118,7 +118,9 @@ readable by the owner only, and Grafana is given that directory, read-only.
   capabilities. Its user is root inside a rootless container, which is the
   host user, so it can read Copilot's owner-only files.
 - **grafana**: on `127.0.0.1`, port 3300 unless `GRAFANA_PORT` is set, with the SQLite plugin at a pinned version and
-  the data source provisioned. Usage reporting and update checks are off, so
+  the data source provisioned. It
+  answers only to that address, so that a web page cannot reach it by DNS
+  rebinding. Usage reporting and update checks are off, so
   that it sends nothing off the machine. It
   runs as user 0, the host user, to read the data directory, and downloads the
   plugin from grafana.com when it is not yet installed. The apps Grafana would

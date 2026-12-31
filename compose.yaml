@@ -26,6 +26,11 @@ services:
     ports:
       - 127.0.0.1:${GRAFANA_PORT:-3300}:3000
     environment:
+      # Answer to this address only, so that a web page cannot reach Grafana
+      # through a host name of its own (DNS rebinding).
+      GF_SERVER_DOMAIN: 127.0.0.1
+      GF_SERVER_ENFORCE_DOMAIN: "true"
+      GF_SERVER_ROOT_URL: http://127.0.0.1:${GRAFANA_PORT:-3300}/
       GF_PLUGINS_PREINSTALL_SYNC: frser-sqlite-datasource@4.1.3
       GF_PLUGINS_PREINSTALL_AUTO_UPDATE: "false"
       # Grafana would otherwise download these apps of its own.

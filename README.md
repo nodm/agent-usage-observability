@@ -34,7 +34,8 @@ This starts two containers:
   usage, so anything newer than the last pass is lost with it.
 - **grafana** runs on <http://127.0.0.1:3300> with the usage database as its data
   source, and no dashboards yet. Sign in as `admin` with password `admin`, and
-  set a new password when asked.
+  set a new password when asked. Grafana answers only as `127.0.0.1` and redirects
+  other host names there, `localhost` included.
 
 If port 3300 is taken, set `GRAFANA_PORT` in a `.env` file in the repository,
 which Git ignores, or in the environment, and recreate the containers:
