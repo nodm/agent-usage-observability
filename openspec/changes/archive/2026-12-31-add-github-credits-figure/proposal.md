@@ -44,7 +44,7 @@ has to be archived before this one.
   ADR. The host needs Node.js 26, `gh` and systemd.
 - A request to the GitHub host every minute, to an **undocumented** endpoint
   that may change without notice
-  ([research](../../../docs/research/copilot-data-sources.md)).
+  ([research](../../../../docs/research/copilot-data-sources.md)).
 
 ## Out of scope
 

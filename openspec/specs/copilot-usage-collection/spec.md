@@ -107,11 +107,11 @@ file contents, or other text from a log beyond the fields of a record.
 
 ### Requirement: Collection can repeat
 The system SHALL be able to keep collecting at a set interval until it is
-stopped. The packaged collector SHALL collect every 5 minutes.
+stopped. The packaged collector SHALL collect every minute.
 
 #### Scenario: New usage
 - **WHEN** usage is added while the collector is running
-- **THEN** it is collected within about 5 minutes, without the user doing anything
+- **THEN** it is collected within about a minute, without the user doing anything
 
 #### Scenario: A pass fails
 - **WHEN** a pass cannot read a log or a source
