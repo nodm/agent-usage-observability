@@ -179,6 +179,11 @@ One month, compared with GitHub's figure for the same account:
 So local records can carry a budget alert, provided every source is read and
 usage is attributed to the right account. The remaining gap is unexplained.
 
+The collector, which reads session logs only, was compared on 2026-12-31: its
+total for December, from the CLI home and one SDK app for the time it was on this
+account, was 0.7% below GitHub's figure read at the same time. **seen** GitHub's
+reset date was 00:00 UTC on 1 January, so its month is the UTC calendar month.
+
 ## How long data is kept
 
 Nothing found expires session data by age with default settings. It goes when

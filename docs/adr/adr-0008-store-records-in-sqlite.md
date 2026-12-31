@@ -69,6 +69,8 @@ No PostgreSQL code is written until it is needed.
 
 - **IMP-001**: Keep the default rollback journal, so that Grafana can mount the data directory read-only. This has to be tested before dashboards are built on it.
 - **IMP-002**: Switching is done with a one-off copy from the old store, not by re-reading logs.
+- **IMP-003**: Checked on 2026-12-31 with made-up data, Grafana 13.4.1 and `frser-sqlite-datasource` 4.1.3. From a read-only mount, Grafana queried a view while another container kept writing, with no failed query or write, and an alert rule over it evaluated and fired. The plugin refused a write.
+- **IMP-004**: Grafana runs as user 0, which in a rootless container is the host user and so can read the owner-only data directory. Writer and reader both set a busy timeout.
 
 ## References
 

@@ -1,0 +1,77 @@
+// Which directories are collected, and where the project keeps its files.
+import { readFile } from "node:fs/promises";
+import { homedir } from "node:os";
+import { isAbsolute, join } from "node:path";
+import type { Source } from "./adapters/copilot-logs/adapter.ts";
+
+const APP = "agent-usage-observability";
+
+export class ConfigError extends Error {}
+
+export function locations(env: NodeJS.ProcessEnv = process.env, home = homedir()) {
+  return {
+    configFile: join(env.XDG_CONFIG_HOME || join(home, ".config"), APP, "config.json"),
+    dataDirectory: join(env.XDG_DATA_HOME || join(home, ".local", "share"), APP),
+  };
+}
+
+// A time without a zone would be read in the machine's own.
+const TIME_WITH_ZONE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})$/;
+
+function object(value: unknown, what: string, keys: string[]): Record<string, unknown> {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+    throw new ConfigError(`${what} must be an object`);
+  }
+  const unknown = Object.keys(value).find((key) => !keys.includes(key));
+  if (unknown !== undefined) throw new ConfigError(`${what} has an unknown setting "${unknown}"`);
+  return value as Record<string, unknown>;
+}
+
+function parseSource(value: unknown, what: string, home: string): Source {
+  const { name, directory, startTime } = object(value, what, ["name", "directory", "startTime"]);
+  if (typeof name !== "string" || name === "") throw new ConfigError(`${what} needs a name`);
+  if (typeof directory !== "string") throw new ConfigError(`${what} needs a directory`);
+  const path = directory === "~" || directory.startsWith("~/") ? join(home, directory.slice(1)) : directory;
+  if (!isAbsolute(path)) throw new ConfigError(`${what}: the directory must be absolute or start with "~/"`);
+  if (startTime === undefined) return { name, directory: path, startTime: null };
+  const milliseconds = typeof startTime === "string" && TIME_WITH_ZONE.test(startTime) ? Date.parse(startTime) : NaN;
+  if (Number.isNaN(milliseconds)) {
+    throw new ConfigError(`${what}: startTime must be a time with a zone, such as "2030-01-31T09:00:00Z"`);
+  }
+  return { name, directory: path, startTime: Math.floor(milliseconds / 1000) };
+}
+
+/** The configured sources, or the Copilot CLI home when there is no list. */
+export async function loadSources(configFile: string, home = homedir()): Promise<Source[]> {
+  const cliHome: Source[] = [{ name: "cli", directory: join(home, ".copilot"), startTime: null }];
+  let content: string;
+  try {
+    content = await readFile(configFile, "utf8");
+  } catch (error) {
+    const { code } = error as NodeJS.ErrnoException;
+    if (code === "ENOENT") return cliHome;
+    throw new ConfigError(`${configFile} cannot be read (${code})`);
+  }
+
+  try {
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(content);
+    } catch (error) {
+      throw new ConfigError(`not valid JSON: ${(error as Error).message}`);
+    }
+    const { sources } = object(parsed, "the configuration", ["sources"]);
+    if (sources === undefined) return cliHome;
+    if (!Array.isArray(sources) || sources.length === 0) {
+      throw new ConfigError(`"sources" must be a list with at least one source`);
+    }
+    const result = sources.map((source, index) => parseSource(source, `source ${index + 1}`, home));
+    const names = result.map((source) => source.name);
+    const repeated = names.find((name, index) => names.indexOf(name) !== index);
+    if (repeated !== undefined) throw new ConfigError(`two sources are named "${repeated}"`);
+    return result;
+  } catch (error) {
+    if (error instanceof ConfigError) throw new ConfigError(`${configFile}: ${error.message}`);
+    throw error;
+  }
+}

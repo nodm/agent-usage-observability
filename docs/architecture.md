@@ -1,6 +1,7 @@
 # Architecture
 
-Status: draft. Nothing is built yet.
+Status: draft. Built: the collection of model calls from session logs, and
+monthly totals. Not built: other sources, tool calls, dashboards and alerts.
 
 ## Goals
 
@@ -14,7 +15,9 @@ GitHub Copilot, for one developer on one machine
 ([ADR-0002](adr/adr-0002-start-with-github-copilot-for-one-local-developer.md)).
 
 One Copilot account is tracked for now. Usage billed to other accounts is left out
-of totals and budgets.
+of totals and budgets. Which account a record belongs to is decided by the
+directories the user lists, each optionally from a start time
+([ADR-0010](adr/adr-0010-assign-records-to-an-account-by-source-directory.md)).
 
 The monthly credit budget is a setting of the user's, not something read from the
 account, which may report no limit.
@@ -56,6 +59,18 @@ The collector and Grafana run as two rootless Podman containers. The collector
 reads the session logs every 5 minutes, with no network access
 ([ADR-0009](adr/adr-0009-run-the-collector-and-grafana-in-podman.md)).
 
+Built so far:
+
+- The log adapter reads each configured Copilot directory and copies only the
+  fields of a record. A log it does not understand is reported.
+- The storage module keeps one record per model call, keyed by GitHub's request
+  ID, or by the event ID when there is none. Records stay after their session is
+  deleted.
+- The `usage_call` view gives each call its UTC month and AI credits. The
+  `totals` command reads it, and dashboards will.
+- Grafana runs on `127.0.0.1`, port 3300 by default, with the view's database as a data source. It
+  downloads its SQLite plugin once and otherwise sends nothing.
+
 ```mermaid
 flowchart LR
   subgraph sources[GitHub Copilot]
@@ -94,7 +109,6 @@ flowchart LR
 | Question | Notes |
 |---|---|
 | Keep the OpenTelemetry Collector? | Needed only if the app does not receive OTLP itself |
-| How is a record's account known? | An SDK app can be billed to a different account from the CLI |
 | How does the collector authenticate to GitHub? | The `gh` login works. Its token has wider scopes than reading a quota needs |
 | How long is data kept? | Copilot keeps its own until a session is deleted, which also removes its usage records |
 | Which alerts first? | Candidates: credit budget, unusual spend, collection stopped |

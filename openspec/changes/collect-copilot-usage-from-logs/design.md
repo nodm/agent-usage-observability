@@ -28,9 +28,11 @@ Both usage objects hold `model`, `inputTokens`, `outputTokens`,
 `copilotUsage.totalNanoAiu`. Ordinary calls also have `reasoningTokens` and
 `initiator`.
 
-The earlier prototype notes that the input token count includes cache reads and
-writes. Adding them to it would count those tokens twice; this has to be checked
-against the logs when totals are built.
+`inputTokens` includes cache reads and writes, so they are never added to it.
+Checked against the logs: it equals the billed input, cache read and cache write
+counts in `copilotUsage.tokenDetails`, for every call that has them.
+`reasoningTokens` is missing from some ordinary calls too, and a compaction can
+have usage without `copilotUsage`.
 
 ## Goals / Non-Goals
 
@@ -53,13 +55,16 @@ against the logs when totals are built.
 |---|---|
 | `src/store/` | The only code that knows SQL. Async interface: save the calls of one log together with its read state, get the read state, get monthly totals |
 | `src/adapters/copilot-logs/` | Turns a source directory into model call records. Knows nothing about SQL |
+| `src/collect.ts` | One pass: skips unchanged logs, reads the rest and saves them |
 | `src/config.ts` | Sources and file locations |
 | `src/cli.ts` | `collect` and `totals` commands |
+| `src/totals-table.ts` | The totals as text |
 
 ### Record identity
 
-`request:<serviceRequestId>`, or `event:<sessionId>:<eventId>` when there is no
-request ID. It is the primary key, and saving uses `ON CONFLICT DO NOTHING`.
+`request:<serviceRequestId>`, or `event:<eventId>` when there is no request ID.
+The session is left out, so that a copied session is still stored once; event IDs
+are UUIDs. It is the primary key, and saving uses `ON CONFLICT DO NOTHING`.
 The request ID is also kept in its own column, to join telemetry later. Alternative:
 match on session, tokens and credits, which is needed only for the database.
 
@@ -112,9 +117,12 @@ readable by the owner only, and Grafana is given that directory, read-only.
   `collect --every 5m`. No network, a read-only root filesystem and no
   capabilities. Its user is root inside a rootless container, which is the
   host user, so it can read Copilot's owner-only files.
-- **grafana**: on `127.0.0.1:3300`, with the SQLite plugin at a pinned version and
+- **grafana**: on `127.0.0.1`, port 3300 unless `GRAFANA_PORT` is set, with the SQLite plugin at a pinned version and
   the data source provisioned. Usage reporting and update checks are off, so
-  that it sends nothing off the machine.
+  that it sends nothing off the machine. It
+  runs as user 0, the host user, to read the data directory, and downloads the
+  plugin from grafana.com when it is not yet installed. The apps Grafana would
+  otherwise download as well are disabled.
 
 What outlives a container:
 
@@ -162,5 +170,7 @@ is copied from a real session.
 
 ## Open Questions
 
-- GitHub's month is assumed to be the UTC calendar month. The comparison with its
-  figure and reset date checks this.
+None. GitHub's month is the UTC calendar month: its reset date is 00:00 UTC on the
+1st, and the first
+[comparison](../../../docs/research/copilot-data-sources.md#local-totals-against-githubs-figure)
+of totals was within 1%.

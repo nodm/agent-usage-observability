@@ -72,6 +72,7 @@ which both containers mount, and Grafana's own data is in a named volume.
 - **IMP-002**: Starting after a reboot needs lingering and the user's `podman-restart.service`.
 - **IMP-003**: Removing volumes deletes what was made in Grafana's UI, so dashboards and alert rules are provisioned from files in the repository.
 - **IMP-004**: Folders that reveal the user's work are listed in `compose.override.yaml`, which Git ignores.
+- **IMP-005**: Checked on 2026-12-31 with Podman 5.7.0, `podman-compose` 1.5.0 and made-up files: a container with no network, a read-only root filesystem and no capabilities reads owner-only files from a read-only mount, cannot write to it, and writes a SQLite file owned by the host user. `podman-compose` adds the volumes of `compose.override.yaml` to those of `compose.yaml`.
 
 ## References
 
