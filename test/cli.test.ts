@@ -111,3 +111,27 @@ test("collect --every does not wait for the interval to stop", { timeout: 20_000
   child.kill("SIGTERM");
   assert.equal(await exit, 0);
 });
+
+test("collect --every waits before it gives up on a wrong configuration", { timeout: 20_000 }, async (t) => {
+  const { env, configure } = setup(t);
+  configure("{ not json");
+  const start = (interval: string) => {
+    const child = spawn(process.execPath, [CLI, "collect", "--every", interval], { env });
+    t.after(() => child.kill("SIGKILL"));
+    const said = new Promise<string>((resolve) => child.stderr.once("data", (chunk) => resolve(String(chunk))));
+    const exit = new Promise<number | null>((resolve) => child.on("exit", resolve));
+    return { child, said, exit };
+  };
+
+  const short = start("500ms");
+  assert.match(await short.said, /^Configuration: .*not valid JSON/);
+  const reported = performance.now();
+  assert.equal(await short.exit, 1);
+  assert.ok(performance.now() - reported > 400);
+
+  // Stopping does not wait for the interval.
+  const long = start("1h");
+  await long.said;
+  long.child.kill("SIGTERM");
+  assert.equal(await long.exit, 0);
+});

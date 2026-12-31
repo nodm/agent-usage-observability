@@ -18,6 +18,12 @@ export function locations(env: NodeJS.ProcessEnv = process.env, home = homedir()
 // A time without a zone would be read in the machine's own.
 const TIME_WITH_ZONE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})$/;
 
+// Date.parse reads 30 February as 2 March.
+function dayExists(day: string): boolean {
+  const date = new Date(day);
+  return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(day);
+}
+
 function object(value: unknown, what: string, keys: string[]): Record<string, unknown> {
   if (typeof value !== "object" || value === null || Array.isArray(value)) {
     throw new ConfigError(`${what} must be an object`);
@@ -34,7 +40,8 @@ function parseSource(value: unknown, what: string, home: string): Source {
   const path = directory === "~" || directory.startsWith("~/") ? join(home, directory.slice(1)) : directory;
   if (!isAbsolute(path)) throw new ConfigError(`${what}: the directory must be absolute or start with "~/"`);
   if (startTime === undefined) return { name, directory: path, startTime: null };
-  const milliseconds = typeof startTime === "string" && TIME_WITH_ZONE.test(startTime) ? Date.parse(startTime) : NaN;
+  const valid = typeof startTime === "string" && TIME_WITH_ZONE.test(startTime) && dayExists(startTime.slice(0, 10));
+  const milliseconds = valid ? Date.parse(startTime) : NaN;
   if (Number.isNaN(milliseconds)) {
     throw new ConfigError(`${what}: startTime must be a time with a zone, such as "2030-01-31T09:00:00Z"`);
   }

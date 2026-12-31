@@ -31,18 +31,30 @@ async function pass(sources: Source[], store: Store, full: boolean, signal?: Abo
   return problems.length === 0;
 }
 
-// Runs a pass at once and then at the interval, until asked to stop.
-async function repeat(sources: Source[], store: Store, full: boolean, interval: number): Promise<void> {
+function stopSignal(): AbortSignal {
   const stop = new AbortController();
   for (const name of ["SIGTERM", "SIGINT"] as const) process.once(name, () => stop.abort());
-  while (!stop.signal.aborted) {
+  return stop.signal;
+}
+
+const wait = (interval: number, stop: AbortSignal): Promise<void> =>
+  sleep(interval, undefined, { signal: stop }).catch(() => {});
+
+// Runs a pass at once and then at the interval, until asked to stop.
+async function repeat(sources: Source[], store: Store, full: boolean, interval: number, stop: AbortSignal): Promise<void> {
+  while (!stop.aborted) {
     try {
-      await pass(sources, store, full, stop.signal);
+      await pass(sources, store, full, stop);
     } catch (error) {
       console.error(`The pass failed: ${(error as Error).message}`);
     }
-    await sleep(interval, undefined, { signal: stop.signal }).catch(() => {});
+    await wait(interval, stop);
   }
+}
+
+function report(error: unknown): void {
+  const { message } = error as Error;
+  console.error(error instanceof ConfigError ? `Configuration: ${message}` : message);
 }
 
 async function run(args: string[]): Promise<number> {
@@ -65,12 +77,23 @@ async function run(args: string[]): Promise<number> {
   }
 
   const interval = values.every === undefined ? undefined : milliseconds(values.every);
-  // Before the store, so that nothing is made when the configuration is wrong.
-  const sources = await loadSources(configFile);
-  const store = await openStore(dataDirectory);
+  const stop = interval === undefined ? undefined : stopSignal();
+  let sources: Source[];
+  let store: Store;
   try {
-    if (interval === undefined) return (await pass(sources, store, values.full ?? false)) ? 0 : 1;
-    await repeat(sources, store, values.full ?? false, interval);
+    // Before the store, so that nothing is made when the configuration is wrong.
+    sources = await loadSources(configFile);
+    store = await openStore(dataDirectory);
+  } catch (error) {
+    if (!stop) throw error;
+    report(error);
+    // A container that exits is started again at once, so wait first.
+    await wait(interval!, stop);
+    return stop.aborted ? 0 : 1;
+  }
+  try {
+    if (!stop) return (await pass(sources, store, values.full ?? false)) ? 0 : 1;
+    await repeat(sources, store, values.full ?? false, interval!, stop);
     return 0;
   } finally {
     await store.close();
@@ -85,7 +108,7 @@ try {
     console.error(`${message}\n${USAGE}`);
     process.exitCode = 2;
   } else {
-    console.error(error instanceof ConfigError ? `Configuration: ${message}` : message);
+    report(error);
     process.exitCode = 1;
   }
 }

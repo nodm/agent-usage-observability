@@ -60,6 +60,9 @@ podman-compose exec collector node src/cli.ts collect --full
 `collect` exits with a failure when a source or a log cannot be read, and names
 it. The collector prints the same messages and tries again at the next pass.
 
+A source with no session logs is reported too, because a mistyped path in a mount
+gives an empty folder. A new CLI installation is reported until its first session.
+
 ## Configuration
 
 The file is optional: `~/.config/agent-usage-observability/config.json`, or under
@@ -82,7 +85,7 @@ directory is counted
 
 | Setting | Meaning |
 |---|---|
-| `name` | Shown in the totals. Each source needs its own. |
+| `name` | Shown in the totals. Each source needs its own. Records keep the name they were stored under, so renaming a source splits its totals. |
 | `directory` | A Copilot directory, the one that holds `session-state`, as the collector sees it: the path inside the container. |
 | `startTime` | Optional. Earlier calls are ignored, for a directory that changed account. Set it before the directory is first collected: stored records stay. |
 

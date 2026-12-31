@@ -30,3 +30,9 @@
 - [x] 5.1 Ask the user, then add the local configuration and override for the tracked directories and start the containers; verify that two passes run and the second adds only new calls, noting the time each takes
 - [x] 5.2 Ask the user, then enable `podman-restart.service`; verify the containers are running after the next restart
 - [x] 5.3 Compare the current month's total with GitHub's figure for the tracked account and record the difference as a percentage, without account details, in the research document
+
+## 6. Fixes from the review
+
+- [x] 6.1 Wait for the interval before `collect --every` exits when it cannot start; verify with a test and a container that does not restart in a loop
+- [x] 6.2 Report a source that holds no session log; verify with a test and a mistyped mount path
+- [x] 6.3 Reject a start time on a day that does not exist; verify with a test

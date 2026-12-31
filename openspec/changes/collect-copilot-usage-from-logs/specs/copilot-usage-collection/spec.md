@@ -24,6 +24,10 @@ SHALL read the Copilot CLI home.
 - **WHEN** a configured directory does not exist
 - **THEN** the system names the source, collects the other sources and exits with a failure
 
+#### Scenario: Source without session logs
+- **WHEN** a configured directory holds no session log
+- **THEN** the system names the source, collects the other sources and exits with a failure
+
 #### Scenario: Invalid configuration
 - **WHEN** the configuration file cannot be read as a valid configuration
 - **THEN** the system says what is wrong, stores nothing and exits with a failure
@@ -116,6 +120,10 @@ stopped. The packaged collector SHALL collect every 5 minutes.
 #### Scenario: Stopped
 - **WHEN** the collector is asked to stop
 - **THEN** it stops promptly, with no log left partly saved
+
+#### Scenario: Cannot start
+- **WHEN** the collector cannot start repeating, for example because the configuration is invalid
+- **THEN** it says why and waits for the interval before it exits, so that it is not restarted without a pause
 
 #### Scenario: After a restart
 - **WHEN** the machine has restarted and the user has enabled starting the containers

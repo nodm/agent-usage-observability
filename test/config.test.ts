@@ -44,6 +44,8 @@ test("an invalid configuration says what is wrong", async (t) => {
     [{ sources: [{ ...source, directory: "relative" }] }, /must be absolute/],
     [{ sources: [{ ...source, startTime: "2030-03-10T12:00:00" }] }, /startTime/],
     [{ sources: [{ ...source, startTime: "2030-13-10T12:00:00Z" }] }, /startTime/],
+    [{ sources: [{ ...source, startTime: "2030-02-30T12:00:00Z" }] }, /startTime/],
+    [{ sources: [{ ...source, startTime: "2031-02-29T12:00:00Z" }] }, /startTime/],
     [{ sources: [{ ...source, startTme: "x" }] }, /unknown setting "startTme"/],
     [{ sources: [source, source] }, /two sources are named "cli"/],
   ];

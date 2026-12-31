@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { appendFileSync, readdirSync, readFileSync, rmSync, statSync, utimesSync } from "node:fs";
+import { appendFileSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, utimesSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { test, type TestContext } from "node:test";
 import { collect } from "../src/collect.ts";
@@ -52,9 +52,10 @@ test("a log with a problem is read again", async (t) => {
 test("a deleted session keeps its records", async (t) => {
   const { directory, store, run } = await setup(t);
   const path = writeLog(directory, "made-up-session", [sessionStart(), usageRecord(1)]);
+  writeLog(directory, "made-up-kept", [sessionStart()]);
   await run();
   rmSync(dirname(path), { recursive: true });
-  assert.deepEqual(await run(), { added: 0, read: 0, unchanged: 0, problems: [] });
+  assert.deepEqual(await run(), { added: 0, read: 0, unchanged: 1, problems: [] });
   assert.equal(await calls(store), 1);
 });
 
@@ -63,6 +64,17 @@ test("a session without a log is not a problem", async (t) => {
   const path = writeLog(directory, "made-up-session", []);
   rmSync(path);
   writeLog(directory, "made-up-other", [sessionStart()]);
+  assert.deepEqual((await run()).problems, []);
+});
+
+test("a source without any session log is reported", async (t) => {
+  const { directory, run } = await setup(t);
+  const problems = [`source cli: ${directory} has no session logs`];
+  mkdirSync(join(directory, "session-state"));
+  assert.deepEqual((await run()).problems, problems);
+  mkdirSync(join(directory, "session-state", "made-up-session"));
+  assert.deepEqual((await run()).problems, problems);
+  writeLog(directory, "made-up-session", [sessionStart()]);
   assert.deepEqual((await run()).problems, []);
 });
 

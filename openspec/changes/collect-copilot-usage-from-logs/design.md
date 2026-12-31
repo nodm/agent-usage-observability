@@ -144,6 +144,9 @@ path in the container. Image versions are pinned.
 Only `session-state` is mounted from a Copilot directory, so sign-in data and the
 session database stay out of reach.
 
+When `collect --every` cannot start, it waits for the interval before it exits,
+because Podman restarts an exited container with no delay.
+
 `collect --every` runs a pass at once and then at the interval, keeps going after
 a failed pass and stops on `SIGTERM`. Alternative: systemd inside the container,
 which needs a larger image.

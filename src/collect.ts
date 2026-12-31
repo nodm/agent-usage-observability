@@ -36,6 +36,7 @@ export async function collect(
       continue;
     }
 
+    let found = 0;
     for (const path of logs) {
       if (options.signal?.aborted) return result;
       let state: LogState;
@@ -43,6 +44,7 @@ export async function collect(
       try {
         // Taken before reading, so that a log that grows meanwhile is read again.
         const info = await stat(path);
+        found++;
         state = { size: info.size, modifiedMs: Math.floor(info.mtimeMs), startTime: source.startTime };
         if (!options.full && sameState(await store.logState(path), state)) {
           result.unchanged++;
@@ -50,13 +52,18 @@ export async function collect(
         }
         log = await readLog(path, source);
       } catch (error) {
-        if (!isAbsent(error)) result.problems.push(`${path}: cannot be read (${errorCode(error)})`);
+        if (!isAbsent(error)) {
+          found++;
+          result.problems.push(`${path}: cannot be read (${errorCode(error)})`);
+        }
         continue;
       }
       result.read++;
       result.added += await store.saveLog(path, log.calls, log.problems.length === 0 ? state : undefined);
       result.problems.push(...log.problems.map(({ line, reason }) => `${path}:${line}: ${reason}`));
     }
+    // A mistyped path in a container mount gives an empty directory, not a missing one.
+    if (found === 0) result.problems.push(`source ${source.name}: ${source.directory} has no session logs`);
   }
   return result;
 }
