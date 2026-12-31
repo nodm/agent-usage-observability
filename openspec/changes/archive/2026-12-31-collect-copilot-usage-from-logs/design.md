@@ -4,7 +4,7 @@
 
 See [proposal.md](proposal.md) for motivation and the specs for behaviour. There
 is no application code yet. The sources are described in the
-[research](../../../docs/research/copilot-data-sources.md).
+[research](../../../../docs/research/copilot-data-sources.md).
 
 Checked on the development machine across the CLI home and two SDK app folders:
 
@@ -40,7 +40,7 @@ have usage without `copilotUsage`.
 
 - A store and one source adapter that later adapters can follow.
 - Storage that PostgreSQL can replace
-  ([ADR-0008](../../../docs/adr/adr-0008-store-records-in-sqlite.md)).
+  ([ADR-0008](../../../../docs/adr/adr-0008-store-records-in-sqlite.md)).
 
 **Non-Goals:**
 
@@ -111,7 +111,7 @@ readable by the owner only, and Grafana is given that directory, read-only.
 ### Containers
 
 `compose.yaml` runs two services
-([ADR-0009](../../../docs/adr/adr-0009-run-the-collector-and-grafana-in-podman.md)):
+([ADR-0009](../../../../docs/adr/adr-0009-run-the-collector-and-grafana-in-podman.md)):
 
 - **collector**: a `node` slim image with the sources copied in, running
   `collect --every 5m`. No network, a read-only root filesystem and no
@@ -157,7 +157,7 @@ the containers, so no unit of our own is needed.
 ### Tooling
 
 Node.js 26 runs the sources directly
-([ADR-0007](../../../docs/adr/adr-0007-write-the-application-in-typescript.md)).
+([ADR-0007](../../../../docs/adr/adr-0007-write-the-application-in-typescript.md)).
 `node:test` for tests and `tsc --noEmit` for types. Tests write their own made-up
 logs into temporary directories: `.gitignore` excludes `*.jsonl`, and no fixture
 is copied from a real session.
@@ -177,5 +177,5 @@ is copied from a real session.
 
 None. GitHub's month is the UTC calendar month: its reset date is 00:00 UTC on the
 1st, and the first
-[comparison](../../../docs/research/copilot-data-sources.md#local-totals-against-githubs-figure)
+[comparison](../../../../docs/research/copilot-data-sources.md#local-totals-against-githubs-figure)
 of totals was within 1%.
