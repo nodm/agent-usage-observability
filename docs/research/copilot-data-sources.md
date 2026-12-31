@@ -10,18 +10,18 @@ stated by official documentation but not tried.
 
 ## What each surface gives
 
-| Data | CLI | SDK apps | VS Code Chat | VS Code agent host |
+| Data | CLI | SDK apps | VS Code Chat, older harness | VS Code Chat, agent host |
 |---|---|---|---|---|
-| Tokens per model call | database, logs, telemetry | logs, telemetry | chat files, telemetry | database, logs |
-| AI credits per model call | database, logs, telemetry | logs, telemetry | chat files only | database, logs |
-| Model, latency | database, telemetry | logs, telemetry | chat files, telemetry | database, logs |
-| Tool calls | logs, telemetry | logs, telemetry | telemetry metrics | logs |
+| Tokens per model call | database, logs, telemetry | logs, telemetry | chat files, telemetry | database, logs, telemetry |
+| AI credits per model call | database, logs, telemetry | logs, telemetry | chat files only | database, logs, telemetry |
+| Model, latency | database, telemetry | logs, telemetry | chat files, telemetry | database, logs, telemetry |
+| Tool calls | logs, telemetry | logs, telemetry | telemetry metrics | logs, telemetry |
 | Agents and sub-agents | logs, telemetry | logs, telemetry | partly | no sub-agents seen |
 | Skills, hooks, permissions | logs, telemetry | logs, telemetry | not checked | logs |
 | History before collection was set up | yes | yes | yes | yes |
 
-All cells are **seen**, except that telemetry from VS Code agent host sessions was
-not checked.
+All cells are **seen**. The agent host is the current chat harness and runs the
+same runtime as the CLI.
 
 ## Local files
 
@@ -61,9 +61,20 @@ budget. **seen** in the earlier prototype.
 (the Windows side for a WSL remote) holds per-request `promptTokens`,
 `completionTokens`, `copilotCredits`, `modelId` and `elapsedMs`. **seen**
 
-No file there was newer than mid-November 2026. The likely reason is the move to
-the agent host, but this is not confirmed. The documentation says the older local
-harness is deprecated, with removal planned for February 2027. **docs**
+Only the older harness writes these. A test message sent through the agent host
+wrote nothing there. **seen** The documentation says the older local harness is
+deprecated, with removal planned for February 2027. **docs**
+
+### VS Code agent host
+
+A chat message through the agent host writes the same session log and database
+rows as the CLI, in the CLI home on the machine running the agent host (the WSL
+side for a WSL remote). **seen**
+
+It also keeps its own SQLite databases under the VS Code server's data folder:
+`agent-host.db`, an index of sessions, and `agentSessionData/<id>/session.db`,
+whose `turn_usage` table holds tokens, credits and quota snapshots. The same
+files hold responses and file contents. **seen**
 
 ## OpenTelemetry
 
@@ -74,10 +85,14 @@ harness is deprecated, with removal planned for February 2027. **docs**
 | File output instead of OTLP | `COPILOT_OTEL_FILE_EXPORTER_PATH` (**docs**) | `exporterType: "file"`, or a local SQLite span store (**docs**) |
 | Content capture | off by default (**docs**) | off by default (**docs**) |
 
-- SDK apps report under the same service name as the CLI, so they cannot be told
-  apart by service alone. Setting a service name per app would fix that. **seen**
-- CLI and SDK chat spans carry `github.copilot.nano_aiu`. VS Code Chat spans carry
-  tokens but no credits. **seen**
+- SDK apps and the VS Code agent host report under the same service name as the
+  CLI, so service alone does not tell them apart. **seen**
+- In the agent host test, the only `copilot-chat` spans were next edit
+  suggestions (agent name `XtabProvider`), with tokens and no credits. The chat
+  itself arrived as `github-copilot`. **seen**
+- Chat spans from the CLI, SDK apps and the agent host carry
+  `github.copilot.nano_aiu`. `copilot-chat` spans carry tokens but no credits.
+  **seen**
 - Spans carry `enduser.pseudo.id`, and agent spans carry repository, branch and
   commit, with content capture off. **seen**
 - The CLI's help now shows plain `http://localhost` endpoints. The earlier
@@ -94,6 +109,9 @@ Tested on 228 chat spans from a 24-hour window: **seen**
 | Database row to log record, by session, tokens and credits (7 days) | 417 of 419 rows |
 | Database `event_id` to any log or span ID tried | no match |
 
+In the agent host test, both spans matched their log records on the same ID.
+**seen**
+
 So a model call can be stored once even when several sources report it. The
 database has no request ID, so joining it relies on session and values.
 
@@ -104,16 +122,46 @@ database has no request ID, so joining it relies on session and values.
 | `GET /users/{username}/settings/billing/ai_credit/usage` (also `premium_request`, `usage/summary`) | Billed usage by model and token type, past 24 months | Only for a plan you bought yourself; usage billed through an organisation or enterprise is **not** included (**docs**). `gh` needs the `user` scope (**seen**) |
 | Same under `/organizations/{org}/…` | The same, for the organisation | Organisation administrators (**docs**) |
 | Copilot usage metrics reports, `/orgs/{org}/copilot/metrics/reports/…` and enterprise equivalents | Daily files, including per-user rows | Owners or holders of a metrics permission (**docs**) |
-| `GET /copilot_internal/user` | Plan, quota entitlement, credits used and remaining, reset date | The signed-in user. **Undocumented** and may change without notice (**seen** on github.com with an individual plan) |
+| `GET /copilot_internal/user` | Plan, quota entitlement, credits used and remaining, reset date | The signed-in user. **Undocumented** and may change without notice (**seen** with an individual plan on github.com and an enterprise plan on a data residency host) |
 
 Which of these work depends on the account that pays for the usage:
 
 - **Individual plan:** the user billing endpoints and the quota endpoint.
 - **Organisation or enterprise plan, ordinary member:** none of the documented
-  ones. Only the quota endpoint might work; untested.
+  ones. The undocumented quota endpoint does work, and gives the credits used.
 
 A developer can use more than one account, for example the CLI and `gh` signed in
 to different ones. Each account needs its own credentials and its own budget.
+
+## Quota
+
+The Copilot SDK call `account.getQuota` (marked experimental) returns, per quota:
+entitlement, used, remaining percentage, overage and reset date. It uses the
+existing Copilot login, so it needs no GitHub token, and it makes no model call.
+**seen** Session logs (`model.model_call_success`) and the agent host's
+`turn_usage` also store quota snapshots. **seen**
+
+On an enterprise account every quota came back unlimited with nothing used, so
+this call gives neither a budget nor a usage figure there. **seen**
+
+`GET /copilot_internal/user` does give the usage figure for that account:
+`credits_used` for the month, equal to the figure VS Code shows. **seen** Calling
+it needs a token for the account's host, here from a `gh` login. The SDK call
+does not return this field.
+
+### Local totals against GitHub's figure
+
+One month, compared with GitHub's figure for the same account:
+**seen**
+
+| Summed from | Result |
+|---|---|
+| CLI database only | 9% below |
+| CLI database, logs of sessions missing from it, and SDK app logs for the time the app was on this account | under 1% below |
+| The same, plus the app's usage from before it moved to this account | 11% above |
+
+So local records can carry a budget alert, provided every source is read and
+usage is attributed to the right account. The remaining gap is unexplained.
 
 ## Also available
 
@@ -129,6 +177,10 @@ that the logs lack.
 2. Local files are the only source that covers every surface with credits.
 3. Every source needs to say which account it belongs to.
 4. Local formats are undocumented, so adapters need format checks.
+5. The CLI adapter also covers current VS Code Chat.
+6. A budget for alerts has to be set by the user, because the account may report
+   none. Usage against it is summed from the local records, and checked against
+   GitHub's figure where that can be read.
 
 ## References
 
