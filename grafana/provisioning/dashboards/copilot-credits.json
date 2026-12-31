@@ -22,7 +22,7 @@
         "w": 6,
         "h": 8
       },
-      "description": "Known AI credits of the current UTC month, as a percentage of the budget in your configuration.",
+      "description": "The credits named under 'Counted against the budget', as a percentage of the budget in your configuration.",
       "datasource": {
         "type": "frser-sqlite-datasource",
         "uid": "usage"
@@ -83,14 +83,14 @@
     {
       "id": 2,
       "type": "stat",
-      "title": "Credits used (this month)",
+      "title": "Credits in logs (this month)",
       "gridPos": {
         "x": 6,
         "y": 0,
         "w": 6,
         "h": 4
       },
-      "description": "Only the configured directories are counted, so GitHub's own figure can be higher.",
+      "description": "Known AI credits of the calls in the configured directories. GitHub's own figure can be higher.",
       "datasource": {
         "type": "frser-sqlite-datasource",
         "uid": "usage"
@@ -246,7 +246,7 @@
       "title": "Credits per day of this month (UTC)",
       "gridPos": {
         "x": 0,
-        "y": 8,
+        "y": 12,
         "w": 24,
         "h": 8
       },
@@ -294,7 +294,7 @@
       "title": "Credits by model (this month)",
       "gridPos": {
         "x": 0,
-        "y": 16,
+        "y": 20,
         "w": 12,
         "h": 9
       },
@@ -341,7 +341,7 @@
       "title": "Credits by source (this month)",
       "gridPos": {
         "x": 12,
-        "y": 16,
+        "y": 20,
         "w": 12,
         "h": 9
       },
@@ -388,7 +388,7 @@
       "title": "Usage by model (this month)",
       "gridPos": {
         "x": 0,
-        "y": 25,
+        "y": 29,
         "w": 24,
         "h": 9
       },
@@ -487,7 +487,7 @@
       "title": "Calls with unknown credits (this month)",
       "gridPos": {
         "x": 0,
-        "y": 34,
+        "y": 38,
         "w": 12,
         "h": 4
       },
@@ -548,7 +548,7 @@
       "title": "Newest recorded call (UTC)",
       "gridPos": {
         "x": 12,
-        "y": 34,
+        "y": 38,
         "w": 12,
         "h": 4
       },
@@ -574,6 +574,240 @@
         "defaults": {
           "unit": "dateTimeAsIso",
           "noValue": "No records",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "/.*/",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none"
+      }
+    },
+    {
+      "id": 11,
+      "type": "stat",
+      "title": "GitHub's figure (this month)",
+      "description": "GitHub's total for the configured login, fetched by the quota service.",
+      "gridPos": {
+        "x": 0,
+        "y": 8,
+        "w": 6,
+        "h": 4
+      },
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "usage"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "usage"
+          },
+          "queryType": "table",
+          "timeColumns": [],
+          "queryText": "SELECT github_credits FROM budget_status",
+          "rawQueryText": "SELECT github_credits FROM budget_status"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          },
+          "decimals": 0,
+          "noValue": "Not fetched"
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "/.*/",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none"
+      }
+    },
+    {
+      "id": 12,
+      "type": "stat",
+      "title": "Fetched from GitHub (UTC)",
+      "description": "If this is old, check the quota service.",
+      "gridPos": {
+        "x": 6,
+        "y": 8,
+        "w": 6,
+        "h": 4
+      },
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "usage"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "usage"
+          },
+          "queryType": "table",
+          "timeColumns": [],
+          "queryText": "SELECT github_fetched_at * 1000 AS fetched FROM budget_status",
+          "rawQueryText": "SELECT github_fetched_at * 1000 AS fetched FROM budget_status"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          },
+          "unit": "dateTimeAsIso",
+          "noValue": "Never"
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "/.*/",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none"
+      }
+    },
+    {
+      "id": 13,
+      "type": "stat",
+      "title": "GitHub minus session logs",
+      "description": "Usage that GitHub counts and the collected logs do not hold.",
+      "gridPos": {
+        "x": 12,
+        "y": 8,
+        "w": 6,
+        "h": 4
+      },
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "usage"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "usage"
+          },
+          "queryType": "table",
+          "timeColumns": [],
+          "queryText": "SELECT github_credits - used_credits AS difference FROM budget_status",
+          "rawQueryText": "SELECT github_credits - used_credits AS difference FROM budget_status"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "text",
+                "value": null
+              }
+            ]
+          },
+          "decimals": 0,
+          "noValue": "Not fetched"
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "/.*/",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none"
+      }
+    },
+    {
+      "id": 14,
+      "type": "stat",
+      "title": "Counted against the budget",
+      "description": "GitHub's figure when it was fetched in the last 10 minutes, otherwise the session logs.",
+      "gridPos": {
+        "x": 18,
+        "y": 8,
+        "w": 6,
+        "h": 4
+      },
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "usage"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "usage"
+          },
+          "queryType": "table",
+          "timeColumns": [],
+          "queryText": "SELECT CASE WHEN github_current = 1 THEN 'GitHub' ELSE 'Session logs' END AS counted FROM budget_status",
+          "rawQueryText": "SELECT CASE WHEN github_current = 1 THEN 'GitHub' ELSE 'Session logs' END AS counted FROM budget_status"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
           "color": {
             "mode": "thresholds"
           },

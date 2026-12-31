@@ -7,11 +7,11 @@ dashboards and metrics, and raises alerts. Everything runs on your own machine.
 
 The first collector works: it reads Copilot's session logs and stores one record
 per model call. It shows monthly totals, a dashboard of this month's AI credits
-and alerts against a monthly budget.
+and alerts against a monthly budget. It can also fetch GitHub's own total.
 
 | Iteration | Scope | State |
 |---|---|---|
-| 1 | GitHub Copilot: CLI, VS Code Chat, apps built on the Copilot SDK; GitHub APIs where the account allows | Collection, monthly totals, credits dashboard and budget alerts |
+| 1 | GitHub Copilot: CLI, VS Code Chat, apps built on the Copilot SDK; GitHub APIs where the account allows | Collection, monthly totals, credits dashboard, budget alerts and GitHub's monthly total |
 | Later | Claude Code, Claude Agent SDK, Codex, Antigravity and others | Not started |
 
 ## Setup
@@ -30,7 +30,7 @@ podman-compose logs collector
 
 This starts two containers:
 
-- **collector** reads the session logs at once and then every 5 minutes. It has no
+- **collector** reads the session logs at once and then every minute. It has no
   network access and can only read them. Deleting a Copilot session removes its
   usage, so anything newer than the last pass is lost with it.
 - **grafana** runs on <http://127.0.0.1:3300> with the usage database as its data
@@ -60,8 +60,9 @@ with a budget. Two alerts then fire when the month reaches 70% and 90% of it.
 
 - Alerts are shown in Grafana only. Nothing is sent by email or chat, so look at
   the dashboard or at **Alerting** to see them.
-- Only the configured directories are counted. Usage from other machines, on
-  github.com or by other tools is missing, so GitHub's figure can be higher.
+- The session logs hold only the usage of the configured directories. Usage from
+  other machines, on github.com or by other tools is missing, so
+  [GitHub's figure](#githubs-figure) can be higher.
 - Calls with unknown credits are not in any credit figure.
 - If collection stops, the total stops rising and no alert follows. Check the time
   of the newest recorded call.
@@ -69,6 +70,56 @@ with a budget. Two alerts then fire when the month reaches 70% and 90% of it.
 The dashboard and the alert rules are files in
 [`grafana/provisioning/`](grafana/provisioning/). Change them there: Grafana does
 not save changes to them.
+
+## GitHub's figure
+
+GitHub's own total of AI credits used this month can be fetched and shown beside
+the total from the logs. When it was fetched in the last 10 minutes, the alerts,
+the percentage used and the credits remaining count it instead of the local total.
+It comes from an undocumented endpoint, which may change without notice, and is a
+total only.
+
+This needs, on the host: Node.js 26, systemd, and [`gh`](https://cli.github.com)
+signed in to the account that Copilot is billed to (`gh auth login --hostname
+<host>`). It runs outside the containers, so that your token stays with `gh`.
+
+1. Rebuild the containers, so that the collector knows the setting (see
+   [Other sources](#other-sources)).
+2. Add `github` to the [configuration](#configuration), with the host and your
+   login there. If `gh` is switched to another account on that host, the figure
+   is rejected.
+3. From the repository, try one fetch, then install the service:
+
+```bash
+node src/cli.ts quota
+
+mkdir -p ~/.config/systemd/user
+sed -e "s|@NODE@|$(command -v node)|" -e "s|@REPO@|$PWD|" \
+  systemd/agent-usage-github.service > ~/.config/systemd/user/agent-usage-github.service
+systemctl --user daemon-reload
+systemctl --user enable --now agent-usage-github.service
+```
+
+It fetches every minute and writes failures to the journal:
+
+```bash
+journalctl --user -u agent-usage-github.service -n 5
+```
+
+The service does not see your shell's `PATH`, so `gh` has to be in a system
+directory such as `/usr/bin`. It runs the code in your checkout with the Node.js found when you
+installed it: install it again after moving either. It sees no settings of your
+shell, so a custom `XDG_CONFIG_HOME` or `XDG_DATA_HOME` has to be added to the
+unit as `Environment=`. To run it without a login session, enable lingering as in
+[Starting after a reboot](#starting-after-a-reboot).
+
+To remove it:
+
+```bash
+systemctl --user disable --now agent-usage-github.service
+rm ~/.config/systemd/user/agent-usage-github.service
+systemctl --user daemon-reload
+```
 
 ## Commands
 
@@ -101,6 +152,7 @@ directory is counted
 ```json
 {
   "monthlyCreditBudget": 1000,
+  "github": { "host": "example.ghe.com", "login": "made-up-user" },
   "sources": [
     { "name": "cli", "directory": "~/.copilot" },
     { "name": "app", "directory": "/sources/app", "startTime": "2030-01-31T09:00:00Z" }
@@ -111,6 +163,7 @@ directory is counted
 | Setting | Meaning |
 |---|---|
 | `monthlyCreditBudget` | Optional. AI credits per calendar month in UTC, above zero, that the dashboard and alerts compare usage with. It is your own figure, not read from GitHub. |
+| `github` | Optional. The GitHub `host` and your `login` there, to [fetch GitHub's own figure](#githubs-figure). Without it, nothing is asked of GitHub. |
 | `name` | Shown in the totals. Each source needs its own. Records keep the name they were stored under, so renaming a source splits its totals. |
 | `directory` | A Copilot directory, the one that holds `session-state`, as the collector sees it: the path inside the container. |
 | `startTime` | Optional. Earlier calls are ignored, for a directory that changed account. Set it before the directory is first collected: stored records stay. |
@@ -170,9 +223,9 @@ Windows does.
 ## Your data
 
 The usage database is `~/.local/share/agent-usage-observability/usage.db`, or
-under `$XDG_DATA_HOME`. It holds token counts, credits, models and session IDs,
-and no prompts, responses or file contents. It can be the only copy of usage from
-deleted sessions, so back it up. Stop the collector while you copy it:
+under `$XDG_DATA_HOME`. It holds token counts, credits, models, session IDs
+and GitHub's latest figure, and no prompts, responses or file contents. It can be
+the only copy of usage from deleted sessions, so back it up. Stop the collector while you copy it:
 
 ```bash
 podman-compose stop collector
