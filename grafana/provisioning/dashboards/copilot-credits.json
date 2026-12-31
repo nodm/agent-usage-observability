@@ -392,7 +392,7 @@
         "w": 24,
         "h": 9
       },
-      "description": "Token counts. Input includes cache reads and writes.",
+      "description": "Tokens in millions. Input includes cache reads and writes.",
       "datasource": {
         "type": "frser-sqlite-datasource",
         "uid": "usage"
@@ -406,8 +406,8 @@
           },
           "queryType": "table",
           "timeColumns": [],
-          "queryText": "SELECT model AS \"Model\",\n  count(*) AS \"Calls\",\n  sum(credits) AS \"AI credits\",\n  count(*) - count(credits) AS \"Calls without credits\",\n  sum(input_tokens) AS \"Input\",\n  sum(cache_read_tokens) AS \"Cache read\",\n  sum(cache_write_tokens) AS \"Cache write\",\n  sum(output_tokens) AS \"Output\"\nFROM current_month_call\nGROUP BY model\nORDER BY sum(credits) DESC",
-          "rawQueryText": "SELECT model AS \"Model\",\n  count(*) AS \"Calls\",\n  sum(credits) AS \"AI credits\",\n  count(*) - count(credits) AS \"Calls without credits\",\n  sum(input_tokens) AS \"Input\",\n  sum(cache_read_tokens) AS \"Cache read\",\n  sum(cache_write_tokens) AS \"Cache write\",\n  sum(output_tokens) AS \"Output\"\nFROM current_month_call\nGROUP BY model\nORDER BY sum(credits) DESC"
+          "queryText": "SELECT model AS \"Model\",\n  count(*) AS \"Calls\",\n  sum(credits) AS \"AI credits\",\n  count(*) - count(credits) AS \"Calls without credits\",\n  sum(input_tokens) / 1e6 AS \"Input, M\",\n  sum(cache_read_tokens) / 1e6 AS \"Cache read, M\",\n  sum(cache_write_tokens) / 1e6 AS \"Cache write, M\",\n  sum(output_tokens) / 1e6 AS \"Output, M\"\nFROM current_month_call\nGROUP BY model\nORDER BY sum(credits) DESC",
+          "rawQueryText": "SELECT model AS \"Model\",\n  count(*) AS \"Calls\",\n  sum(credits) AS \"AI credits\",\n  count(*) - count(credits) AS \"Calls without credits\",\n  sum(input_tokens) / 1e6 AS \"Input, M\",\n  sum(cache_read_tokens) / 1e6 AS \"Cache read, M\",\n  sum(cache_write_tokens) / 1e6 AS \"Cache write, M\",\n  sum(output_tokens) / 1e6 AS \"Output, M\"\nFROM current_month_call\nGROUP BY model\nORDER BY sum(credits) DESC"
         }
       ],
       "fieldConfig": {
@@ -424,6 +424,54 @@
               {
                 "id": "decimals",
                 "value": 2
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Input, M"
+            },
+            "properties": [
+              {
+                "id": "decimals",
+                "value": 3
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Cache read, M"
+            },
+            "properties": [
+              {
+                "id": "decimals",
+                "value": 3
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Cache write, M"
+            },
+            "properties": [
+              {
+                "id": "decimals",
+                "value": 3
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Output, M"
+            },
+            "properties": [
+              {
+                "id": "decimals",
+                "value": 3
               }
             ]
           }

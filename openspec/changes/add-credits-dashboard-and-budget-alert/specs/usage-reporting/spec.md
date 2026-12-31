@@ -3,7 +3,7 @@
 ### Requirement: A dashboard shows the current month
 The system SHALL provide a dashboard, present without setup by hand, that shows
 the known AI credits of the current UTC month: in total, per UTC day, per model
-and per source. It SHALL show calls, credits and tokens per model.
+and per source. It SHALL show calls, credits and tokens, in millions, per model.
 
 #### Scenario: First start
 - **WHEN** the user starts the containers and opens Grafana

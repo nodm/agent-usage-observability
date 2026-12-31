@@ -33,7 +33,7 @@ async function panels(t: TestContext, budget: number | null, withCalls: boolean)
       "a",
       [
         call(1, { time: monthStart - 1, model: "made-up-old", nanoAiu: 900e9 }),
-        call(2, { model: "made-up-large", nanoAiu: 1200e9 }),
+        call(2, { model: "made-up-large", nanoAiu: 1200e9, inputTokens: 2_500_000 }),
         call(3, { model: "made-up-small", source: "app", nanoAiu: 300e9 }),
         call(4, { model: "made-up-small", source: "app", nanoAiu: null }),
       ],
@@ -73,11 +73,13 @@ test("the panels show the current month against the budget", async (t) => {
     Calls: 2,
     "AI credits": 300,
     "Calls without credits": 1,
-    Input: 200,
-    "Cache read": 120,
-    "Cache write": 60,
-    Output: 40,
+    "Input, M": 0.0002,
+    "Cache read, M": 0.00012,
+    "Cache write, M": 0.00006,
+    "Output, M": 0.00004,
   });
+  // Tokens are in millions.
+  assert.equal((shown["Usage by model (this month)"]?.[0] as Record<string, unknown>)["Input, M"], 2.5);
   assert.deepEqual(shown["Calls with unknown credits (this month)"], [{ calls_with_unknown_credits: 1 }]);
   assert.deepEqual(shown["Newest recorded call (UTC)"], [{ newest_call: monthStart * 1000 }]);
 });
