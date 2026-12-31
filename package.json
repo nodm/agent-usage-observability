@@ -1,5 +1,5 @@
 {
-  "name": "ai-usage-observability",
+  "name": "agent-usage-observability",
   "private": true,
   "license": "MIT",
   "packageManager": "pnpm@12.8.1",

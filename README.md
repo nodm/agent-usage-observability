@@ -1,4 +1,4 @@
-# AI usage observability
+# Agent usage observability
 
 Collects the usage data that AI coding agents and agent SDKs produce, shows it as
 dashboards and metrics, and raises alerts. Everything runs on your own machine.
