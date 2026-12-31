@@ -1,6 +1,7 @@
 import { parseArgs } from "node:util";
 import { setTimeout as sleep } from "node:timers/promises";
 import type { Source } from "./adapters/copilot-logs/adapter.ts";
+import { fetchGithubUsage, type GithubAccount } from "./adapters/github-quota/adapter.ts";
 import { collect } from "./collect.ts";
 import { ConfigError, loadConfig, locations } from "./config.ts";
 import { openStore, type Store } from "./store/store.ts";
@@ -8,7 +9,8 @@ import { totalsTable } from "./totals-table.ts";
 
 const USAGE = `Usage:
   node src/cli.ts collect [--full] [--every <interval, such as 30s, 5m or 1h>]
-  node src/cli.ts totals`;
+  node src/cli.ts totals
+  node src/cli.ts quota [--every <interval>]`;
 
 const UNITS = { ms: 1, s: 1000, m: 60_000, h: 3_600_000 };
 
@@ -40,13 +42,20 @@ function stopSignal(): AbortSignal {
 const wait = (interval: number, stop: AbortSignal): Promise<void> =>
   sleep(interval, undefined, { signal: stop }).catch(() => {});
 
+// Fetches GitHub's figure and saves it.
+async function fetchFigure(account: GithubAccount, store: Store, signal?: AbortSignal): Promise<boolean> {
+  await store.saveGithubUsage(await fetchGithubUsage(account, signal));
+  console.log("Saved GitHub's figure.");
+  return true;
+}
+
 // Runs a pass at once and then at the interval, until asked to stop.
-async function repeat(sources: Source[], store: Store, full: boolean, interval: number, stop: AbortSignal): Promise<void> {
+async function repeat(once: () => Promise<unknown>, interval: number, stop: AbortSignal): Promise<void> {
   while (!stop.aborted) {
     try {
-      await pass(sources, store, full, stop);
+      await once();
     } catch (error) {
-      console.error(`The pass failed: ${(error as Error).message}`);
+      if (!stop.aborted) console.error(`The pass failed: ${(error as Error).message}`);
     }
     await wait(interval, stop);
   }
@@ -64,7 +73,8 @@ async function run(args: string[]): Promise<number> {
     options: { full: { type: "boolean" }, every: { type: "string" } },
   });
   const [command, ...rest] = positionals;
-  if (rest.length > 0 || (command !== "collect" && command !== "totals")) throw new UsageError("unknown command");
+  if (rest.length > 0 || !["collect", "totals", "quota"].includes(command ?? "")) throw new UsageError("unknown command");
+  if (command === "quota" && values.full) throw new UsageError("quota takes no --full");
   const { configFile, dataDirectory } = locations();
 
   if (command === "totals") {
@@ -79,13 +89,17 @@ async function run(args: string[]): Promise<number> {
   const interval = values.every === undefined ? undefined : milliseconds(values.every);
   const stop = interval === undefined ? undefined : stopSignal();
   let sources: Source[];
+  let account: GithubAccount | null;
   let store: Store;
   try {
     // Before the store, so that nothing is made when the configuration is wrong.
     const config = await loadConfig(configFile);
     sources = config.sources;
+    account = config.github;
+    if (command === "quota" && !account) throw new ConfigError(`no "github" account is set in ${configFile}`);
     store = await openStore(dataDirectory);
-    await store.saveBudget(config.monthlyCreditBudget);
+    // The budget is the collector's to save.
+    if (command === "collect") await store.saveBudget(config.monthlyCreditBudget);
   } catch (error) {
     if (!stop) throw error;
     report(error);
@@ -94,8 +108,12 @@ async function run(args: string[]): Promise<number> {
     return stop.aborted ? 0 : 1;
   }
   try {
-    if (!stop) return (await pass(sources, store, values.full ?? false)) ? 0 : 1;
-    await repeat(sources, store, values.full ?? false, interval!, stop);
+    const once = () =>
+      command === "quota"
+        ? fetchFigure(account!, store, stop)
+        : pass(sources, store, values.full ?? false, stop);
+    if (!stop) return (await once()) ? 0 : 1;
+    await repeat(once, interval!, stop);
     return 0;
   } finally {
     await store.close();

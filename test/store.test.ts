@@ -3,7 +3,7 @@ import { chmodSync, mkdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { test, type TestContext } from "node:test";
-import { openStore } from "../src/store/store.ts";
+import { openStore, upgrades } from "../src/store/store.ts";
 import { madeUpCall, seconds, temporaryDirectory } from "./helpers.ts";
 
 const state = { size: 10, modifiedMs: 1_900_000_000_000, startTime: null };
@@ -188,6 +188,10 @@ test("with no records nothing is used", async (t) => {
   await usage.saveBudget(1000);
   assert.deepEqual(await usage.budgetStatus(), {
     usedCredits: 0,
+    githubCredits: null,
+    githubFetchedAt: null,
+    githubCurrent: false,
+    countedCredits: 0,
     budgetCredits: 1000,
     remainingCredits: 1000,
     percentUsed: 0,
@@ -203,6 +207,10 @@ test("only the current UTC month counts against the budget", async (t) => {
   await usage.saveBudget(1000);
   assert.deepEqual(await usage.budgetStatus(), {
     usedCredits: 700,
+    githubCredits: null,
+    githubFetchedAt: null,
+    githubCurrent: false,
+    countedCredits: 700,
     budgetCredits: 1000,
     remainingCredits: 300,
     percentUsed: 70,
@@ -218,4 +226,75 @@ test("usage over the budget leaves a negative remainder", async (t) => {
   const status = await usage.budgetStatus();
   assert.equal(status.percentUsed, 150);
   assert.equal(status.remainingCredits, -500);
+});
+
+function version2Database(directory: string): void {
+  version1Database(directory);
+  const db = new DatabaseSync(join(directory, "usage.db"));
+  // The released step to version 2, which does not change.
+  db.exec(`${upgrades[1]!}; INSERT INTO budget VALUES (1000); PRAGMA user_version = 2`);
+  db.close();
+}
+
+test("a database from version 2 is upgraded and keeps its records and budget", async (t) => {
+  const directory = temporaryDirectory(t);
+  version2Database(directory);
+  const usage = await openStore(directory);
+  t.after(() => usage.close());
+  assert.equal((await usage.monthlyTotals())[0]?.calls, 1);
+  assert.equal((await usage.budgetStatus()).budgetCredits, 1000);
+});
+
+const now = (): number => Math.floor(Date.now() / 1000);
+const nextMonthStart = (): number => {
+  const today = new Date();
+  return Date.UTC(today.getUTCFullYear(), today.getUTCMonth() + 1, 1) / 1000;
+};
+
+// 700 credits in the logs, a budget of 1000 and a figure from GitHub.
+async function withFigure(t: TestContext, figure: { fetchedAt: number; creditsUsed: number; resetsAt: number }) {
+  const usage = await store(t);
+  await usage.saveLog("a", [call(1, thisMonthStart(), 700)], state);
+  await usage.saveBudget(1000);
+  await usage.saveGithubUsage(figure);
+  return usage.budgetStatus();
+}
+
+test("a current figure from GitHub is what counts", async (t) => {
+  const fetchedAt = now();
+  const status = await withFigure(t, { fetchedAt, creditsUsed: 900, resetsAt: nextMonthStart() });
+  assert.equal(status.githubCurrent, true);
+  assert.equal(status.githubCredits, 900);
+  assert.equal(status.githubFetchedAt, fetchedAt);
+  assert.equal(status.usedCredits, 700);
+  assert.equal(status.countedCredits, 900);
+  assert.equal(status.percentUsed, 90);
+  assert.equal(status.remainingCredits, 100);
+});
+
+test("an old figure is shown and not counted", async (t) => {
+  const status = await withFigure(t, { fetchedAt: now() - 11 * 60, creditsUsed: 900, resetsAt: nextMonthStart() });
+  assert.equal(status.githubCurrent, false);
+  assert.equal(status.countedCredits, 700);
+  assert.equal(status.percentUsed, 70);
+});
+
+test("a figure for a period that has ended is not this month's", async (t) => {
+  for (const figure of [
+    { fetchedAt: now(), creditsUsed: 900, resetsAt: thisMonthStart() },
+    { fetchedAt: thisMonthStart() - 60, creditsUsed: 900, resetsAt: nextMonthStart() },
+  ]) {
+    const status = await withFigure(t, figure);
+    assert.equal(status.githubCredits, null);
+    assert.equal(status.githubCurrent, false);
+    assert.equal(status.countedCredits, 700);
+  }
+});
+
+test("a new figure replaces the earlier one", async (t) => {
+  const usage = await store(t);
+  const figure = { fetchedAt: now(), creditsUsed: 1, resetsAt: nextMonthStart() };
+  await usage.saveGithubUsage(figure);
+  await usage.saveGithubUsage({ ...figure, creditsUsed: 2 });
+  assert.equal((await usage.budgetStatus()).githubCredits, 2);
 });

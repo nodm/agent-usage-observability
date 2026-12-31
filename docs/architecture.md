@@ -1,8 +1,8 @@
 # Architecture
 
 Status: draft. Built: the collection of model calls from session logs, monthly
-totals, a credits dashboard and budget alerts. Not built: other sources, tool
-calls and other alerts.
+totals, a credits dashboard, budget alerts and GitHub's monthly total. Not built:
+other sources, tool calls and other alerts.
 
 ## Goals
 
@@ -36,7 +36,7 @@ Details and evidence are in
 | CLI session database (later) | Read from disk | Older history, checking totals |
 | VS Code chat session files (later) | Read from disk | History from the older VS Code chat harness |
 | Copilot SDK quota call | Asked on demand | Entitlement and reset date |
-| Copilot quota endpoint (undocumented) | Polled with a token for the account | GitHub's own total of credits used this month |
+| Copilot quota endpoint (undocumented) | Asked every minute through the user's `gh` login | GitHub's own total of credits used this month |
 | GitHub APIs | Polled | Billed usage, where the account's role allows |
 
 Current VS Code Chat (the agent host) writes the same files and telemetry as the
@@ -58,8 +58,12 @@ views, so that PostgreSQL can replace it
 ([ADR-0008](adr/adr-0008-store-records-in-sqlite.md)).
 
 The collector and Grafana run as two rootless Podman containers. The collector
-reads the session logs every 5 minutes, with no network access
+reads the session logs every minute, with no network access
 ([ADR-0009](adr/adr-0009-run-the-collector-and-grafana-in-podman.md)).
+
+GitHub's figure is fetched by a systemd user service on the host, so that the
+token stays with `gh`
+([ADR-0012](adr/adr-0012-fetch-githubs-figure-from-the-host.md)).
 
 Built so far:
 
@@ -73,6 +77,9 @@ Built so far:
   credits, `current_month_call` keeps this month's, and `budget_status` compares
   them with the budget. The `totals` command, the dashboard and the alert rules
   read them.
+- The `quota` command saves GitHub's figure. `budget_status` counts it against
+  the budget when it was fetched in the last 10 minutes, and the collected calls
+  otherwise.
 - Grafana runs on `127.0.0.1`, port 3300 by default, with that database as a data
   source. A dashboard of the current month and two alert rules, at 70% and 90% of
   the budget, are provisioned from files. Alerts are shown in Grafana only. It
@@ -116,6 +123,5 @@ flowchart LR
 | Question | Notes |
 |---|---|
 | Keep the OpenTelemetry Collector? | Needed only if the app does not receive OTLP itself |
-| How does the collector authenticate to GitHub? | The `gh` login works. Its token has wider scopes than reading a quota needs |
 | How long is data kept? | Copilot keeps its own until a session is deleted, which also removes its usage records |
 | Which alerts next? | The credit budget is built. Candidates: collection stopped, unusual spend |

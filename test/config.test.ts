@@ -15,7 +15,7 @@ const cliHome = [{ name: "cli", directory: "/made-up/home/.copilot", startTime: 
 
 test("without a configuration file the Copilot CLI home is read", async (t) => {
   const missing = join(temporaryDirectory(t), "config.json");
-  assert.deepEqual(await loadConfig(missing, "/made-up/home"), { sources: cliHome, monthlyCreditBudget: null });
+  assert.deepEqual(await loadConfig(missing, "/made-up/home"), { sources: cliHome, monthlyCreditBudget: null, github: null });
   assert.deepEqual((await loadConfig(configFile(t, {}), "/made-up/home")).sources, cliHome);
 });
 
@@ -70,10 +70,30 @@ test("the monthly budget is an optional number above zero", async (t) => {
   }
 });
 
+test("GitHub is asked only for a named host and login", async (t) => {
+  const github = { host: "example.ghe.com", login: "made-up_user" };
+  assert.deepEqual((await loadConfig(configFile(t, { github }))).github, github);
+  assert.equal((await loadConfig(configFile(t, {}))).github, null);
+  const cases: [unknown, RegExp][] = [
+    [{ login: "a" }, /needs a host name/],
+    [{ ...github, host: "--verbose" }, /needs a host name/],
+    [{ ...github, host: "https://example.ghe.com" }, /needs a host name/],
+    [{ ...github, host: "example" }, /needs a host name/],
+    [{ host: "github.com" }, /needs a login/],
+    [{ ...github, login: "" }, /needs a login/],
+    [{ ...github, token: "x" }, /unknown setting "token"/],
+  ];
+  for (const [value, expected] of cases) {
+    await assert.rejects(loadConfig(configFile(t, { github: value })), expected, JSON.stringify(value));
+  }
+});
+
 test("the example in the README is a valid configuration", async (t) => {
   const readme = readFileSync(new URL("../README.md", import.meta.url), "utf8");
   const example = /```json\n(.*?)```/s.exec(readme)?.[1] ?? "";
-  assert.equal((await loadConfig(configFile(t, example))).monthlyCreditBudget, 1000);
+  const config = await loadConfig(configFile(t, example));
+  assert.equal(config.monthlyCreditBudget, 1000);
+  assert.equal(config.github?.host, "example.ghe.com");
 });
 
 test("the files are in the user's configuration and data directories", () => {

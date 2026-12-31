@@ -36,7 +36,7 @@ nothing warns before a monthly AI credit budget runs out.
 - The storage module: a new schema version, a table for the budget and new views.
 - The configuration and the `collect` command.
 - New Grafana provisioning files, and mounts for them in `compose.yaml`.
-- README, [architecture](../../../docs/architecture.md) and a new ADR.
+- README, [architecture](../../../../docs/architecture.md) and a new ADR.
 - No new dependencies and no new network access.
 
 ## Out of scope

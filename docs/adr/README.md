@@ -13,6 +13,7 @@
 | [0009](adr-0009-run-the-collector-and-grafana-in-podman.md) | Run the collector and Grafana in Podman containers | Accepted |
 | [0010](adr-0010-assign-records-to-an-account-by-source-directory.md) | Assign records to an account by source directory | Accepted |
 | [0011](adr-0011-keep-the-budget-local-and-alerts-in-grafana.md) | Keep the budget local and alerts in Grafana | Accepted |
+| [0012](adr-0012-fetch-githubs-figure-from-the-host.md) | Fetch GitHub's figure from the host, with gh | Accepted |
 
 New records use the `create-architectural-decision-record` skill and are named
 `adr-NNNN-title-slug.md`.

@@ -45,11 +45,26 @@ export type MonthlyTotals = {
   callsWithUnknownCredits: number;
 };
 
+/** GitHub's total of AI credits used in the period that ends at `resetsAt`. */
+export type GithubUsage = {
+  fetchedAt: number;
+  creditsUsed: number;
+  resetsAt: number;
+};
+
 /** The current UTC month against the budget. */
 export type BudgetStatus = {
   /** Sum over the calls with known credits. */
   usedCredits: number;
-  /** The last three are null when no budget is set. */
+  /** GitHub's figure for this month, or null when none was fetched. */
+  githubCredits: number | null;
+  /** When the figure was last fetched, in any month. */
+  githubFetchedAt: number | null;
+  /** Whether that figure is recent enough to count. */
+  githubCurrent: boolean;
+  /** What is compared with the budget: GitHub's figure when current, else the sum. */
+  countedCredits: number;
+  /** The next three are null when no budget is set. */
   budgetCredits: number | null;
   remainingCredits: number | null;
   percentUsed: number | null;
@@ -66,6 +81,8 @@ export type Store = {
   saveLog(path: string, calls: ModelCall[], state: LogState | undefined): Promise<number>;
   logState(path: string): Promise<LogState | undefined>;
   monthlyTotals(): Promise<MonthlyTotals[]>;
+  /** Keeps GitHub's figure in place of the earlier one. */
+  saveGithubUsage(usage: GithubUsage): Promise<void>;
   /** Sets the monthly budget in AI credits; null removes it. */
   saveBudget(monthlyCredits: number | null): Promise<void>;
   budgetStatus(): Promise<BudgetStatus>;
@@ -74,7 +91,8 @@ export type Store = {
 
 // Step n takes a database from version n to n + 1. Released steps do not change:
 // add another one. Dashboards and alerts read the views.
-const upgrades = [
+// Exported so that tests can build an older database.
+export const upgrades = [
   `
   CREATE TABLE IF NOT EXISTS model_call (
     id TEXT PRIMARY KEY,
@@ -126,6 +144,40 @@ const upgrades = [
         (SELECT monthly_credits FROM budget) AS budget_credits,
         (SELECT count(*) - count(nano_aiu) FROM current_month_call) AS calls_with_unknown_credits,
         (SELECT max(time) FROM model_call) AS newest_call_time
+    ) AS totals;
+  `,
+  `
+  CREATE TABLE github_usage (
+    fetched_at BIGINT NOT NULL,
+    credits_used DOUBLE PRECISION NOT NULL,
+    resets_at BIGINT NOT NULL
+  );
+  DROP VIEW budget_status;
+  -- GitHub's figure counts when fetched in the last 10 minutes, in this UTC
+  -- month, for a period that has not ended.
+  CREATE VIEW budget_status AS
+    SELECT *,
+      budget_credits - counted_credits AS remaining_credits,
+      counted_credits * 100 / budget_credits AS percent_used
+    FROM (
+      SELECT *,
+        CASE WHEN github_current = 1 THEN github_credits ELSE used_credits END AS counted_credits
+      FROM (
+        SELECT *,
+          CASE WHEN github_credits IS NOT NULL AND github_fetched_at >= unixepoch() - 600
+            THEN 1 ELSE 0 END AS github_current
+        FROM (
+          SELECT
+            (SELECT coalesce(sum(nano_aiu), 0) / 1e9 FROM current_month_call) AS used_credits,
+            (SELECT monthly_credits FROM budget) AS budget_credits,
+            (SELECT count(*) - count(nano_aiu) FROM current_month_call) AS calls_with_unknown_credits,
+            (SELECT max(time) FROM model_call) AS newest_call_time,
+            (SELECT credits_used FROM github_usage
+              WHERE strftime('%Y-%m', fetched_at, 'unixepoch') = strftime('%Y-%m', 'now')
+                AND resets_at > unixepoch()) AS github_credits,
+            (SELECT fetched_at FROM github_usage) AS github_fetched_at
+        ) AS figures
+      ) AS checked
     ) AS totals;
   `,
 ];
@@ -194,8 +246,16 @@ export async function openStore(directory: string): Promise<Store> {
 
   const deleteBudget = db.prepare("DELETE FROM budget");
   const insertBudget = db.prepare("INSERT INTO budget (monthly_credits) VALUES (?)");
+  const deleteGithubUsage = db.prepare("DELETE FROM github_usage");
+  const insertGithubUsage = db.prepare(
+    "INSERT INTO github_usage (fetched_at, credits_used, resets_at) VALUES (?, ?, ?)",
+  );
   const readBudgetStatus = db.prepare(`
     SELECT used_credits AS "usedCredits",
+      github_credits AS "githubCredits",
+      github_fetched_at AS "githubFetchedAt",
+      github_current AS "githubCurrent",
+      counted_credits AS "countedCredits",
       budget_credits AS "budgetCredits",
       remaining_credits AS "remainingCredits",
       percent_used AS "percentUsed",
@@ -230,6 +290,12 @@ export async function openStore(directory: string): Promise<Store> {
     async monthlyTotals() {
       return readTotals.all().map((row) => ({ ...row }) as MonthlyTotals);
     },
+    async saveGithubUsage({ fetchedAt, creditsUsed, resetsAt }) {
+      transaction(() => {
+        deleteGithubUsage.run();
+        insertGithubUsage.run(fetchedAt, creditsUsed, resetsAt);
+      });
+    },
     async saveBudget(monthlyCredits) {
       transaction(() => {
         deleteBudget.run();
@@ -237,7 +303,8 @@ export async function openStore(directory: string): Promise<Store> {
       });
     },
     async budgetStatus() {
-      return { ...readBudgetStatus.get() } as BudgetStatus;
+      const row = readBudgetStatus.get()!;
+      return { ...row, githubCurrent: row.githubCurrent === 1 } as BudgetStatus;
     },
     async close() {
       db.close();

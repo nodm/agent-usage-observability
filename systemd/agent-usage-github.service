@@ -1,0 +1,12 @@
+# Fetches GitHub's figure with your gh login. To install it, see the README,
+# which fills in the two paths.
+[Unit]
+Description=Agent usage observability: GitHub's figure of AI credits used
+
+[Service]
+ExecStart="@NODE@" "@REPO@/src/cli.ts" quota --every 1m
+Restart=always
+RestartSec=60
+
+[Install]
+WantedBy=default.target
