@@ -1,0 +1,9 @@
+{
+  "name": "ai-usage-observability",
+  "private": true,
+  "license": "MIT",
+  "packageManager": "pnpm@12.8.1",
+  "devDependencies": {
+    "@fission-ai/openspec": "^2.5.0"
+  }
+}

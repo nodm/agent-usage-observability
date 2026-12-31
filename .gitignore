@@ -1,0 +1,24 @@
+node_modules/
+dist/
+
+# Secrets and local overrides
+.env
+.env.*
+!.env.example
+certs/
+*.local.yaml
+*.local.yml
+compose.override.yaml
+
+# Real usage data must never be committed
+*.db
+*.db-shm
+*.db-wal
+*.jsonl
+*.snapshot.json
+*-dump.json
+
+.playwright-mcp/
+.DS_Store
+*.log
+*.swp

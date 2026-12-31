@@ -1,0 +1,19 @@
+schema: spec-driven
+githubCopilot:
+  cloudAgent: false
+skillsScope: project
+
+context: |
+  Local observability for AI coding agents, published as a public repository.
+  The design is in docs/architecture.md, decisions in docs/adr/ and findings in
+  docs/research/. Read them before proposing a change, and link to them rather
+  than repeating them. A change that reverses a decision needs a new ADR.
+  Iteration 1 covers GitHub Copilot only.
+  Never put real usage data, account, organisation, host or repository names, or
+  prompt and response content in artifacts or fixtures.
+
+rules:
+  proposal:
+    - Keep it under 500 words and say what is out of scope.
+  tasks:
+    - Put unproven assumptions first, so they fail early.
