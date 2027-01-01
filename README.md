@@ -226,18 +226,28 @@ podman-compose up -d --build
 
 ## Upgrading
 
-Back up the database (see [Your data](#your-data)), update the checkout and
-rebuild:
+Stop everything that uses the database, back it up, and only then update the
+checkout. The two `systemctl` lines are for the
+[GitHub figure service](#githubs-figure), if you installed it: it runs the code in
+your checkout and would upgrade the database as soon as that changes.
 
 ```bash
+podman-compose down
+systemctl --user stop agent-usage-github.service
+cp ~/.local/share/agent-usage-observability/usage.db ~/usage-backup.db
+git pull
 podman-compose up -d --build
-# Grafana reads changed folders and alert rules only when it starts.
-podman-compose restart grafana
+systemctl --user start agent-usage-github.service
 ```
 
+- `down` keeps all data (see [Your data](#your-data), also for the database path
+  under `$XDG_DATA_HOME`).
+- Do not pull while Grafana runs. It reads new dashboard files at once, and may
+  then leave them in their old folder.
+- `podman-compose up -d --build` alone can leave the old collector running.
+
 The first pass after an upgrade that adds new records reads every log again, so it
-takes longer. The GitHub figure service runs the code in your checkout, so it
-upgrades the database as soon as the checkout changes.
+takes longer.
 
 ## Starting after a reboot
 
