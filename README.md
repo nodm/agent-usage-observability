@@ -6,12 +6,13 @@ dashboards and metrics, and raises alerts. Everything runs on your own machine.
 ## Status
 
 The first collector works: it reads Copilot's session logs and stores one record
-per model call. It shows monthly totals, a dashboard of this month's AI credits
-and alerts against a monthly budget. It can also fetch GitHub's own total.
+per model call, tool call and sub-agent run. It shows monthly totals, dashboards
+of this month's AI credits, tools and sub-agents, and alerts against a monthly
+budget. It can also fetch GitHub's own total.
 
 | Iteration | Scope | State |
 |---|---|---|
-| 1 | GitHub Copilot: CLI, VS Code Chat, apps built on the Copilot SDK; GitHub APIs where the account allows | Collection, monthly totals, credits dashboard, budget alerts and GitHub's monthly total |
+| 1 | GitHub Copilot: CLI, VS Code Chat, apps built on the Copilot SDK; GitHub APIs where the account allows | Collection, monthly totals, credits and tools dashboards, budget alerts and GitHub's monthly total |
 | Later | Claude Code, Claude Agent SDK, Codex, Antigravity and others | Not started |
 
 ## Setup
@@ -34,7 +35,7 @@ This starts two containers:
   network access and can only read them. Deleting a Copilot session removes its
   usage, so anything newer than the last pass is lost with it.
 - **grafana** runs on <http://127.0.0.1:3300> with the usage database as its data
-  source, a dashboard and two budget alerts. Sign in as `admin` with password `admin`, and
+  source, two dashboards and two budget alerts. Sign in as `admin` with password `admin`, and
   set a new password when asked. Grafana answers only as `127.0.0.1` and redirects
   other host names there, `localhost` included.
 
@@ -70,6 +71,20 @@ with a budget. Two alerts then fire when the month reaches 70% and 90% of it.
 The dashboard and the alert rules are files in
 [`grafana/provisioning/`](grafana/provisioning/). Change them there: Grafana does
 not save changes to them.
+
+## Tools and sub-agents
+
+The dashboard **Copilot tools and sub-agents**, in the same folder or at
+<http://127.0.0.1:3300/d/copilot-tools>, shows the current month in UTC:
+
+- per tool and per MCP server: calls, failed calls, denied or rejected calls and
+  running time;
+- per sub-agent: runs, failed runs, duration, tool calls and AI credits;
+- the time spent waiting for permission, which running time leaves out.
+
+Names of tools, MCP servers and sub-agents are stored, including ones you made up.
+Arguments, results and error messages are not. A tool that asks you a question
+counts the time until you answer as running.
 
 ## GitHub's figure
 
@@ -206,6 +221,19 @@ podman-compose down
 podman-compose up -d --build
 ```
 
+## Upgrading
+
+Back up the database (see [Your data](#your-data)), update the checkout and
+rebuild:
+
+```bash
+podman-compose up -d --build
+```
+
+The first pass after an upgrade that adds new records reads every log again, so it
+takes longer. The GitHub figure service runs the code in your checkout, so it
+upgrades the database as soon as the checkout changes.
+
 ## Starting after a reboot
 
 The containers restart with the machine once lingering and Podman's restart
@@ -223,9 +251,10 @@ Windows does.
 ## Your data
 
 The usage database is `~/.local/share/agent-usage-observability/usage.db`, or
-under `$XDG_DATA_HOME`. It holds token counts, credits, models, session IDs
-and GitHub's latest figure, and no prompts, responses or file contents. It can be
-the only copy of usage from deleted sessions, so back it up. Stop the collector while you copy it:
+under `$XDG_DATA_HOME`. It holds token counts, credits, models, session IDs,
+names of tools, MCP servers and sub-agents, their times and outcomes, and GitHub's
+latest figure, and no prompts, responses, tool arguments or results, or file
+contents. It can be the only copy of usage from deleted sessions, so back it up. Stop the collector while you copy it:
 
 ```bash
 podman-compose stop collector

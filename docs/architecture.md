@@ -1,8 +1,8 @@
 # Architecture
 
-Status: draft. Built: the collection of model calls from session logs, monthly
-totals, a credits dashboard, budget alerts and GitHub's monthly total. Not built:
-other sources, tool calls and other alerts.
+Status: draft. Built: the collection of model calls, tool calls and sub-agent runs
+from session logs, monthly totals, credits and tools dashboards, budget alerts and
+GitHub's monthly total. Not built: other sources and other alerts.
 
 ## Goals
 
@@ -72,17 +72,22 @@ Built so far:
 - The storage module keeps one record per model call, keyed by GitHub's request
   ID, or by the event ID when there is none. Records stay after their session is
   deleted. It upgrades an older database when it opens it.
+- The log adapter also joins the events of each tool call and sub-agent run into
+  one record, without arguments, results or error messages. The storage module
+  keeps one record per tool call ID, and completes it when a later end is read.
 - The collector saves the budget from the configuration when it starts.
 - Views carry the logic: `usage_call` gives each call its UTC month, day and AI
   credits, `current_month_call` keeps this month's, and `budget_status` compares
-  them with the budget. The `totals` command, the dashboard and the alert rules
-  read them.
+  them with the budget. `current_month_tool_call` and
+  `current_month_subagent_run` give this month's tool calls and runs. The
+  `totals` command, the dashboards and the alert rules read the views.
 - The `quota` command saves GitHub's figure. `budget_status` counts it against
   the budget when it was fetched in the last 10 minutes, and the collected calls
   otherwise.
 - Grafana runs on `127.0.0.1`, port 3300 by default, with that database as a data
-  source. A dashboard of the current month and two alert rules, at 70% and 90% of
-  the budget, are provisioned from files. Alerts are shown in Grafana only. It
+  source. Two dashboards of the current month, for credits and for tools and
+  sub-agents, and two alert rules, at 70% and 90% of the budget, are provisioned
+  from files. Alerts are shown in Grafana only. It
   downloads its SQLite plugin once and otherwise sends nothing.
 
 ```mermaid

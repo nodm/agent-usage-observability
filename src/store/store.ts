@@ -258,8 +258,15 @@ export const upgrades = [
         WHERE m.session = r.session AND m.agent = r.agent) AS calls_with_unknown_credits
     FROM subagent_run AS r
     WHERE strftime('%Y-%m', r.time, 'unixepoch') = strftime('%Y-%m', 'now');
-  -- So that every log is read again, for what it holds of these.
-  DELETE FROM log_file;
+  -- The read state starts again, so that every log is read for these. It is a new
+  -- table because an earlier version that is still running keeps writing
+  -- log_file, which would mark logs as read.
+  CREATE TABLE log_read (
+    path TEXT PRIMARY KEY,
+    size BIGINT NOT NULL,
+    modified_ms BIGINT NOT NULL,
+    start_time BIGINT
+  );
   `,
 ];
 
@@ -325,16 +332,16 @@ export async function openStore(directory: string): Promise<Store> {
       AND (subagent_run.ended_ms IS NULL OR excluded.ended_ms > subagent_run.ended_ms)
   `);
   const saveState = db.prepare(`
-    INSERT INTO log_file (path, size, modified_ms, start_time) VALUES (?, ?, ?, ?)
+    INSERT INTO log_read (path, size, modified_ms, start_time) VALUES (?, ?, ?, ?)
     ON CONFLICT (path) DO UPDATE SET
       size = excluded.size,
       modified_ms = excluded.modified_ms,
       start_time = excluded.start_time
   `);
-  const deleteState = db.prepare("DELETE FROM log_file WHERE path = ?");
+  const deleteState = db.prepare("DELETE FROM log_read WHERE path = ?");
   const readState = db.prepare(
     `SELECT size, modified_ms AS "modifiedMs", start_time AS "startTime"
-     FROM log_file WHERE path = ?`,
+     FROM log_read WHERE path = ?`,
   );
   const readTotals = db.prepare(`
     SELECT month, source,

@@ -246,6 +246,18 @@ test("a database from version 2 is upgraded and keeps its records and budget", a
   assert.equal((await usage.budgetStatus()).budgetCredits, 1000);
 });
 
+test("a log that an earlier version reads after the upgrade is still read again", async (t) => {
+  const directory = temporaryDirectory(t);
+  version2Database(directory);
+  const usage = await openStore(directory);
+  t.after(() => usage.close());
+  // What a collector of the earlier version, still running, writes.
+  const earlier = new DatabaseSync(join(directory, "usage.db"));
+  earlier.exec("INSERT OR REPLACE INTO log_file VALUES ('a', 10, 1900000000000, NULL)");
+  earlier.close();
+  assert.equal(await usage.logState("a"), undefined);
+});
+
 const now = (): number => Math.floor(Date.now() / 1000);
 const nextMonthStart = (): number => {
   const today = new Date();

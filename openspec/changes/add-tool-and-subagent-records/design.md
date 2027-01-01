@@ -100,8 +100,13 @@ inference: no documentation says so.
 
 ### Reading again
 
-The upgrade step creates the tables and views and empties `log_file`. Model calls
-are deduplicated by their ID, so reading again adds none.
+The upgrade step creates the tables and views, and a new table for the read
+state, which starts empty. Model calls are deduplicated by their ID, so reading
+again adds none.
+
+Alternative: empty `log_file`. Rejected: an earlier version that is still running,
+such as the collector before it is rebuilt, would read the logs again first and
+mark them as read. `log_file` stays for a roll back.
 
 ### A second dashboard
 
