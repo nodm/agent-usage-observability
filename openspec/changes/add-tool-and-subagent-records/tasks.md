@@ -4,9 +4,9 @@
 
 Read structure only from real logs: counts and field names, no values.
 
-- [ ] 1.1 Check that one `agentId` belongs to only one sub-agent run in a session; record the result in design.md and stop for a decision if it does not, since credits would count twice
-- [ ] 1.2 For runs that end twice, check whether the later `durationMs` includes the earlier one; record in design.md whether the adapter takes the last or adds them
-- [ ] 1.3 Check that `permission.requested` and `permission.completed` pair by `requestId` and fall between the start and end of their tool call; record the share that does not
+- [x] 1.1 Check that one `agentId` belongs to only one sub-agent run in a session; record the result in design.md and stop for a decision if it does not, since credits would count twice
+- [x] 1.2 For runs that end twice, check whether the later `durationMs` includes the earlier one; record in design.md whether the adapter takes the last or adds them
+- [x] 1.3 Check that `permission.requested` and `permission.completed` pair by `requestId` and fall between the start and end of their tool call; record the share that does not
 
 ## 2. Records
 

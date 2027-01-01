@@ -73,10 +73,28 @@ stored calls for about one run in ten. Why is unknown.
 
 ### Duration and waiting
 
-A tool call's duration is end minus start. Waiting is the time from
-`permission.requested` to `permission.completed`, summed per call. Running time is
-the difference, never below zero. A tool that asks the user a question still
-includes the answer time.
+A tool call's duration is end minus start. Waiting is the part of the time from
+`permission.requested` to `permission.completed` that falls inside the call,
+summed per call. Running time is the difference, never below zero. A tool that
+asks the user a question still includes the answer time.
+
+The call is the one named by `permission.completed`, or else by
+`permissionRequest.toolCallId`.
+
+### A run that ends twice
+
+The last end wins. Its duration and token count were never lower than the first's
+in any of the runs that ended twice, which points to running totals. This is an
+inference: no documentation says so.
+
+## Checked before building
+
+- Each `agentId` of a sub-agent event belonged to one run.
+- About half of the permission requests name no tool call. Together they waited a
+  few seconds, so they are left out.
+- Of the requests that name a call, about 96% were asked and answered inside it.
+  Almost all others were asked just before the call started. Less than 1% of the
+  waiting fell outside a call.
 
 ### Reading again
 
