@@ -13,7 +13,7 @@ work. The session logs the collector already reads hold this.
 - It also records each sub-agent run: name, model, agent, start time, outcome and
   duration.
 - No arguments, results, descriptions or error messages are stored
-  ([ADR-0004](../../../docs/adr/adr-0004-do-not-store-conversation-content.md)).
+  ([ADR-0004](../../../../docs/adr/adr-0004-do-not-store-conversation-content.md)).
 - A database from an earlier version reads every log once more, so that sessions
   collected before also get these records.
 - A second Grafana dashboard shows the current month's tool calls, MCP servers,
