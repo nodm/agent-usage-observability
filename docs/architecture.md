@@ -31,7 +31,7 @@ Details and evidence are in
 
 | Source | How it arrives | Good for |
 |---|---|---|
-| OpenTelemetry from CLI, VS Code and SDK apps | Pushed while the tool runs | Latency, tool calls, errors, live view |
+| OpenTelemetry from CLI, VS Code and SDK apps (later) | Pushed while the tool runs | Latency, tool calls, errors, live view |
 | CLI session logs | Read from disk, also after the fact | Credits, tokens |
 | CLI session database (later) | Read from disk | Older history, checking totals |
 | VS Code chat session files (later) | Read from disk | History from the older VS Code chat harness |
@@ -100,7 +100,7 @@ flowchart LR
   subgraph app[This project]
     adapters[Source adapters] --> normalise[Normalise and deduplicate] --> store[(Event store)]
   end
-  otel --> adapters
+  otel -. planned .-> adapters
   files --> adapters
   api --> adapters
   store --> dash[Dashboards]

@@ -16,11 +16,11 @@
 
 ## 3. Controlled captures (use AI credits)
 
-- [ ] 3.1 Run one CLI prompt with the file exporter and compare it with the database and logs
-- [ ] 3.2 Check whether the CLI exports to a plain `http://` endpoint
-- [ ] 3.3 Check whether an SDK app can report under its own service name
+- [ ] 3.1 Run one CLI prompt with the file exporter and compare it with the database and logs. Not run: nothing built depends on it, and the answer may change before telemetry is added
+- [x] 3.2 Check whether the CLI exports to a plain `http://` endpoint. It does (CLI 1.0.129, local stand-in model)
+- [x] 3.3 Check whether an SDK app can report under its own service name. It can, with `OTEL_SERVICE_NAME`: tried with the CLI, and the SDK passes the environment on; not tried through an app
 
 ## 4. Conclude
 
 - [x] 4.1 Find how long Copilot keeps session files and database rows
-- [ ] 4.2 Update the findings and check that ADR-0003 still holds
+- [x] 4.2 Update the findings and check that ADR-0003 still holds. It holds

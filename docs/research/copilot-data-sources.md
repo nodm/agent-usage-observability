@@ -2,8 +2,8 @@
 
 Checked 2026-12-31 with Copilot CLI 1.0.129 on Linux under WSL2, VS Code on
 Windows with a WSL remote, and two apps built on the Copilot SDK. The
-investigation is the OpenSpec change `spike-copilot-data-sources`; what is still
-untested is listed in its `tasks.md`.
+investigation is the OpenSpec change `spike-copilot-data-sources`, closed on
+2027-01-01. What it left untested is said where it matters.
 
 Evidence labels: **seen** means observed on the machine above, **docs** means
 stated by official documentation but not tried.
@@ -101,8 +101,14 @@ files hold responses and file contents. **seen**
 | File output instead of OTLP | `COPILOT_OTEL_FILE_EXPORTER_PATH` (**docs**) | `exporterType: "file"`, or a local SQLite span store (**docs**) |
 | Content capture | off by default (**docs**) | off by default (**docs**) |
 
-- SDK apps and the VS Code agent host report under the same service name as the
-  CLI, so service alone does not tell them apart. **seen**
+- By default SDK apps and the VS Code agent host report under the same service
+  name as the CLI, so service alone does not tell them apart. **seen**
+- `OTEL_SERVICE_NAME` changes it. **seen** in the CLI on 2027-01-01, against a
+  local stand-in model, so with no AI credits used. The SDK (1.0.9) gives the
+  runtime it starts the app's environment unless the app sets `env`, so an app
+  can name itself this way. Not tried through an app.
+- The SDK's `sourceName`, or `COPILOT_OTEL_SOURCE_NAME`, names the
+  instrumentation scope, not the service. **docs**
 - In the agent host test, the only `copilot-chat` spans were next edit
   suggestions (agent name `XtabProvider`), with tokens and no credits. The chat
   itself arrived as `github-copilot`. **seen**
@@ -111,9 +117,11 @@ files hold responses and file contents. **seen**
   **seen**
 - Spans carry `enduser.pseudo.id`, and agent spans carry repository, branch and
   commit, with content capture off. **seen**
-- The CLI's help now shows plain `http://localhost` endpoints. The earlier
-  prototype needed TLS because the CLI refused `http://`; that may no longer be
-  true. **docs**, not tried.
+- The CLI (1.0.129) exports traces and metrics to a plain `http://` endpoint on
+  the same machine, so a receiver there needs no TLS certificates. The earlier
+  prototype used TLS because the CLI then refused `http://`. **seen** on
+  2027-01-01.
+- The file exporter was not compared with the database and logs.
 
 ## Joining the sources
 
