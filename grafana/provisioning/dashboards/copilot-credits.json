@@ -666,7 +666,7 @@
       "title": "Fetched from GitHub (UTC)",
       "description": "If this is old, check the quota service.",
       "gridPos": {
-        "x": 6,
+        "x": 18,
         "y": 8,
         "w": 6,
         "h": 4
@@ -725,7 +725,7 @@
       "title": "GitHub minus session logs",
       "description": "Usage that GitHub counts and the collected logs do not hold.",
       "gridPos": {
-        "x": 12,
+        "x": 6,
         "y": 8,
         "w": 6,
         "h": 4
@@ -784,7 +784,7 @@
       "title": "Counted against the budget",
       "description": "GitHub's figure when it was fetched in the last 10 minutes, otherwise the session logs.",
       "gridPos": {
-        "x": 18,
+        "x": 12,
         "y": 8,
         "w": 6,
         "h": 4
