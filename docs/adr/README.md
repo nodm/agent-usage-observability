@@ -14,6 +14,7 @@
 | [0010](adr-0010-assign-records-to-an-account-by-source-directory.md) | Assign records to an account by source directory | Accepted |
 | [0011](adr-0011-keep-the-budget-local-and-alerts-in-grafana.md) | Keep the budget local and alerts in Grafana | Accepted |
 | [0012](adr-0012-fetch-githubs-figure-from-the-host.md) | Fetch GitHub's figure from the host, with gh | Accepted |
+| [0013](adr-0013-run-checks-with-github-actions.md) | Run checks with GitHub Actions | Accepted |
 
 New records use the `create-architectural-decision-record` skill and are named
 `adr-NNNN-title-slug.md`.

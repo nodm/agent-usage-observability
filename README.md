@@ -261,6 +261,10 @@ export OPENSPEC_TELEMETRY=0
 pnpm exec openspec list
 ```
 
+Every pull request runs the tests, the type check, `openspec validate --all` and
+a build of the collector image
+([ADR-0013](docs/adr/adr-0013-run-checks-with-github-actions.md)).
+
 ## Contributing
 
 See [CONTRIBUTING.md](CONTRIBUTING.md).
