@@ -59,6 +59,8 @@ to a commit.
 
 - **IMP-001**: The workflow is `.github/workflows/checks.yml`.
 - **IMP-002**: The Node.js version is the one in the `Containerfile`; change both together.
+- **IMP-003**: A ruleset on `main`, set on GitHub and not in this repository,
+  requires both jobs to pass. It names them, so rename a job there too.
 
 ## References
 
