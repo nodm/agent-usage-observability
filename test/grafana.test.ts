@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { test, type TestContext } from "node:test";
 import { openStore } from "../src/store/store.ts";
+import type { SubagentRun, ToolCall } from "../src/store/store.ts";
 import { madeUpCall, temporaryDirectory } from "./helpers.ts";
 
 type Panel = { title: string; targets?: { rawQueryText: string }[] };
@@ -121,4 +122,99 @@ test("without a figure from GitHub the session logs are counted", async (t) => {
   assert.deepEqual(shown["Fetched from GitHub (UTC)"], [{ fetched: null }]);
   assert.deepEqual(shown["Counted against the budget"], [{ counted: "Session logs" }]);
   assert.deepEqual(shown["Budget used (this month)"], [{ percent_used: 75 }]);
+});
+
+const toolsDashboard = JSON.parse(
+  readFileSync(new URL("../grafana/provisioning/dashboards/copilot-tools.json", import.meta.url), "utf8"),
+) as { panels: Panel[] };
+
+// Runs every panel of the tools dashboard against what is given.
+async function toolPanels(
+  t: TestContext,
+  calls: Parameters<typeof madeUpCall>[0][] = [],
+  tools: Partial<ToolCall>[] = [],
+  subagents: Partial<SubagentRun>[] = [],
+) {
+  const directory = temporaryDirectory(t);
+  const store = await openStore(directory);
+  const startedMs = monthStart * 1000;
+  const common = { source: "cli", session: "made-up-session", startedMs, endedMs: startedMs + 1000, outcome: "ok" as const };
+  await store.saveLog(
+    "a",
+    calls.map((call, n) => madeUpCall({ id: `request:made-up-${n}`, time: monthStart, ...call })),
+    undefined,
+    {
+      tools: tools.map((tool, n) => ({
+        ...common, id: `made-up-call-${n}`, agent: null, tool: "made-up-tool", mcpServer: null, waitMs: 0, ...tool,
+      })),
+      subagents: subagents.map((run, n) => ({
+        ...common, id: `made-up-spawn-${n}`, agent: `made-up-agent-${n}`, name: "made-up-name", model: null,
+        durationMs: 60_000, ...run,
+      })),
+    },
+  );
+  await store.close();
+  const db = new DatabaseSync(join(directory, "usage.db"), { readOnly: true });
+  t.after(() => db.close());
+  return Object.fromEntries(
+    toolsDashboard.panels.map(({ title, targets }) => [
+      title,
+      db.prepare(targets![0]!.rawQueryText).all().map((row) => ({ ...row })),
+    ]),
+  );
+}
+
+const lastMonth = { startedMs: monthStart * 1000 - 1000 };
+
+test("tools and MCP servers are shown with calls, failures and running time", async (t) => {
+  const startedMs = monthStart * 1000;
+  const server = { tool: "made-up-server-tool", mcpServer: "made-up-server" };
+  const shown = await toolPanels(t, [], [
+    { endedMs: startedMs + 90_000, waitMs: 30_000 },
+    { outcome: "failed", endedMs: startedMs + 60_000 },
+    { outcome: "denied" },
+    { outcome: null, endedMs: null },
+    { ...server, outcome: "rejected" },
+    { ...lastMonth },
+  ]);
+  const builtIn = { Calls: 4, Failed: 1, "Denied or rejected": 1, "Running, min": 121 / 60, "Average, s": 121 / 3 };
+  const mcp = { Calls: 1, Failed: 0, "Denied or rejected": 1, "Running, min": 1 / 60, "Average, s": 1 };
+  assert.deepEqual(shown["Tool calls (this month)"], [
+    { Tool: "made-up-tool", ...builtIn },
+    { Tool: "made-up-server-tool", ...mcp },
+  ]);
+  assert.deepEqual(shown["MCP servers (this month)"], [{ "MCP server": "made-up-server", ...mcp }]);
+  assert.deepEqual(shown["Waiting for permission (this month)"], [{ waiting_minutes: 0.5 }]);
+});
+
+test("sub-agents are shown with the tool calls and credits of their runs", async (t) => {
+  const agent = "made-up-agent-0";
+  const shown = await toolPanels(
+    t,
+    [
+      { agent, nanoAiu: 2e9 },
+      { agent, nanoAiu: null },
+      { agent: "made-up-agent-1", nanoAiu: 3e9 },
+      // Of the session's own agent, and of the same agent ID in another session.
+      { agent: null, nanoAiu: 100e9 },
+      { agent, session: "made-up-other", nanoAiu: 100e9 },
+    ],
+    [{ agent }, { agent }, { agent: null }],
+    [{}, { outcome: "failed" }, { ...lastMonth, agent: "made-up-old" }],
+  );
+  assert.deepEqual(shown["Sub-agents (this month)"], [
+    {
+      "Sub-agent": "made-up-name", Runs: 2, Failed: 1, "Duration, min": 2, "Tool calls": 2,
+      "AI credits": 5, "Model calls without credits": 1,
+    },
+  ]);
+});
+
+test("the tool panels work with no records", async (t) => {
+  assert.deepEqual(await toolPanels(t), {
+    "Waiting for permission (this month)": [{ waiting_minutes: 0 }],
+    "Tool calls (this month)": [],
+    "MCP servers (this month)": [],
+    "Sub-agents (this month)": [],
+  });
 });

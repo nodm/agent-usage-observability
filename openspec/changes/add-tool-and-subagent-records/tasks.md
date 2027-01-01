@@ -19,7 +19,7 @@ Work in a separate git worktree (see design.md, Risks).
 
 ## 3. Dashboard and documents
 
-- [ ] 3.1 Add the views and `copilot-tools.json`; verify with tests in `test/grafana.test.ts` for each scenario of the two reporting requirements
+- [x] 3.1 Add the views and `copilot-tools.json`; verify with tests in `test/grafana.test.ts` for each scenario of the two reporting requirements
 - [ ] 3.2 Update the README and `docs/architecture.md`; verify `pnpm test`, `pnpm typecheck` and `pnpm exec openspec validate --all` pass
 
 ## 4. Check against real usage

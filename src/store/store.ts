@@ -244,6 +244,20 @@ export const upgrades = [
   );
   CREATE INDEX tool_call_agent ON tool_call (session, agent);
   CREATE INDEX model_call_agent ON model_call (session, agent);
+  CREATE VIEW current_month_tool_call AS
+    SELECT *, max(duration_ms - wait_ms, 0) AS running_ms
+    FROM tool_call
+    WHERE strftime('%Y-%m', time, 'unixepoch') = strftime('%Y-%m', 'now');
+  -- A run's tool calls and model calls are those of its agent in its session.
+  CREATE VIEW current_month_subagent_run AS
+    SELECT r.*,
+      (SELECT count(*) FROM tool_call AS t WHERE t.session = r.session AND t.agent = r.agent) AS tool_calls,
+      (SELECT sum(nano_aiu) / 1e9 FROM model_call AS m
+        WHERE m.session = r.session AND m.agent = r.agent) AS credits,
+      (SELECT count(*) - count(nano_aiu) FROM model_call AS m
+        WHERE m.session = r.session AND m.agent = r.agent) AS calls_with_unknown_credits
+    FROM subagent_run AS r
+    WHERE strftime('%Y-%m', r.time, 'unixepoch') = strftime('%Y-%m', 'now');
   -- So that every log is read again, for what it holds of these.
   DELETE FROM log_file;
   `,
