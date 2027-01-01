@@ -12,10 +12,10 @@ Read structure only from real logs: counts and field names, no values.
 
 Work in a separate git worktree (see design.md, Risks).
 
-- [ ] 2.1 Add the upgrade step with `tool_call`, `subagent_run` and an empty `log_file`, and save both records; verify with tests that an older database keeps its model calls, reads its logs again, and that a later end replaces a record and an earlier one does not
-- [ ] 2.2 Read tool calls and permission waiting in the log adapter; verify with tests for each scenario of "Every tool call is recorded" and "Permission waiting is recorded apart"
-- [ ] 2.3 Read sub-agent runs; verify with tests for "Every sub-agent run is recorded", including a run whose `agentId` differs from its `toolCallId`
-- [ ] 2.4 Report events with missing fields; verify with made-up content in every content field that none reaches output or the database
+- [x] 2.1 Add the upgrade step with `tool_call`, `subagent_run` and an empty `log_file`, and save both records; verify with tests that an older database keeps its model calls, reads its logs again, and that a later end replaces a record and an earlier one does not
+- [x] 2.2 Read tool calls and permission waiting in the log adapter; verify with tests for each scenario of "Every tool call is recorded" and "Permission waiting is recorded apart"
+- [x] 2.3 Read sub-agent runs; verify with tests for "Every sub-agent run is recorded", including a run whose `agentId` differs from its `toolCallId`
+- [x] 2.4 Report events with missing fields; verify with made-up content in every content field that none reaches output or the database
 
 ## 3. Dashboard and documents
 

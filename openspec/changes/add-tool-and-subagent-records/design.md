@@ -83,6 +83,8 @@ The call is the one named by `permission.completed`, or else by
 
 ### A run that ends twice
 
+A run whose end has no `durationMs` gets end minus start.
+
 The last end wins. Its duration and token count were never lower than the first's
 in any of the runs that ended twice, which points to running totals. This is an
 inference: no documentation says so.
