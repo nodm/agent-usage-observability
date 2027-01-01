@@ -25,6 +25,41 @@ export type ModelCall = {
   nanoAiu: number | null;
 };
 
+export type ToolCall = {
+  /** The tool call ID: one record per call. */
+  id: string;
+  source: string;
+  session: string;
+  /** The sub-agent that made the call, or null for the session's own agent. */
+  agent: string | null;
+  /** Start and end in milliseconds since 1970, UTC; no end while it runs. */
+  startedMs: number;
+  endedMs: number | null;
+  tool: string;
+  mcpServer: string | null;
+  outcome: "ok" | "failed" | "denied" | "rejected" | null;
+  /** Time within the call spent waiting for permission. */
+  waitMs: number;
+};
+
+export type SubagentRun = {
+  /** The ID of the tool call that started the run. */
+  id: string;
+  source: string;
+  session: string;
+  /** The agent that ran; its model calls and tool calls carry the same. */
+  agent: string;
+  startedMs: number;
+  endedMs: number | null;
+  name: string;
+  model: string | null;
+  outcome: "ok" | "failed" | "cancelled" | null;
+  durationMs: number | null;
+};
+
+/** What a log holds besides model calls. */
+export type Activity = { tools: ToolCall[]; subagents: SubagentRun[] };
+
 /** What a log looked like when it was last read completely. */
 export type LogState = {
   size: number;
@@ -75,10 +110,11 @@ export type BudgetStatus = {
 
 export type Store = {
   /**
-   * Saves the calls of one log and its read state, all or nothing, and returns
-   * how many calls were new. Without a state the log is read again next time.
+   * Saves what one log holds and its read state, all or nothing, and returns how
+   * many model calls were new. Without a state the log is read again next time.
+   * A stored tool call or run changes only when it is saved with a later end.
    */
-  saveLog(path: string, calls: ModelCall[], state: LogState | undefined): Promise<number>;
+  saveLog(path: string, calls: ModelCall[], state: LogState | undefined, activity?: Activity): Promise<number>;
   logState(path: string): Promise<LogState | undefined>;
   monthlyTotals(): Promise<MonthlyTotals[]>;
   /** Keeps GitHub's figure in place of the earlier one. */
@@ -180,6 +216,58 @@ export const upgrades = [
       ) AS checked
     ) AS totals;
   `,
+  `
+  CREATE TABLE tool_call (
+    id TEXT PRIMARY KEY,
+    source TEXT NOT NULL,
+    session TEXT NOT NULL,
+    agent TEXT,
+    time BIGINT NOT NULL,
+    ended_ms BIGINT,
+    tool TEXT NOT NULL,
+    mcp_server TEXT,
+    outcome TEXT,
+    duration_ms BIGINT,
+    wait_ms BIGINT NOT NULL
+  );
+  CREATE TABLE subagent_run (
+    id TEXT PRIMARY KEY,
+    source TEXT NOT NULL,
+    session TEXT NOT NULL,
+    agent TEXT NOT NULL,
+    time BIGINT NOT NULL,
+    ended_ms BIGINT,
+    name TEXT NOT NULL,
+    model TEXT,
+    outcome TEXT,
+    duration_ms BIGINT
+  );
+  CREATE INDEX tool_call_agent ON tool_call (session, agent);
+  CREATE INDEX model_call_agent ON model_call (session, agent);
+  CREATE VIEW current_month_tool_call AS
+    SELECT *, max(duration_ms - wait_ms, 0) AS running_ms
+    FROM tool_call
+    WHERE strftime('%Y-%m', time, 'unixepoch') = strftime('%Y-%m', 'now');
+  -- A run's tool calls and model calls are those of its agent in its session.
+  CREATE VIEW current_month_subagent_run AS
+    SELECT r.*,
+      (SELECT count(*) FROM tool_call AS t WHERE t.session = r.session AND t.agent = r.agent) AS tool_calls,
+      (SELECT sum(nano_aiu) / 1e9 FROM model_call AS m
+        WHERE m.session = r.session AND m.agent = r.agent) AS credits,
+      (SELECT count(*) - count(nano_aiu) FROM model_call AS m
+        WHERE m.session = r.session AND m.agent = r.agent) AS calls_with_unknown_credits
+    FROM subagent_run AS r
+    WHERE strftime('%Y-%m', r.time, 'unixepoch') = strftime('%Y-%m', 'now');
+  -- The read state starts again, so that every log is read for these. It is a new
+  -- table because an earlier version that is still running keeps writing
+  -- log_file, which would mark logs as read.
+  CREATE TABLE log_read (
+    path TEXT PRIMARY KEY,
+    size BIGINT NOT NULL,
+    modified_ms BIGINT NOT NULL,
+    start_time BIGINT
+  );
+  `,
 ];
 
 export async function openStore(directory: string): Promise<Store> {
@@ -218,17 +306,42 @@ export async function openStore(directory: string): Promise<Store> {
     ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     ON CONFLICT DO NOTHING
   `);
+  const saveTool = db.prepare(`
+    INSERT INTO tool_call (
+      id, source, session, agent, time, ended_ms, tool, mcp_server, outcome,
+      duration_ms, wait_ms
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    ON CONFLICT (id) DO UPDATE SET
+      ended_ms = excluded.ended_ms,
+      outcome = excluded.outcome,
+      duration_ms = excluded.duration_ms,
+      wait_ms = excluded.wait_ms
+    WHERE excluded.ended_ms IS NOT NULL
+      AND (tool_call.ended_ms IS NULL OR excluded.ended_ms > tool_call.ended_ms)
+  `);
+  const saveRun = db.prepare(`
+    INSERT INTO subagent_run (
+      id, source, session, agent, time, ended_ms, name, model, outcome, duration_ms
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    ON CONFLICT (id) DO UPDATE SET
+      ended_ms = excluded.ended_ms,
+      model = excluded.model,
+      outcome = excluded.outcome,
+      duration_ms = excluded.duration_ms
+    WHERE excluded.ended_ms IS NOT NULL
+      AND (subagent_run.ended_ms IS NULL OR excluded.ended_ms > subagent_run.ended_ms)
+  `);
   const saveState = db.prepare(`
-    INSERT INTO log_file (path, size, modified_ms, start_time) VALUES (?, ?, ?, ?)
+    INSERT INTO log_read (path, size, modified_ms, start_time) VALUES (?, ?, ?, ?)
     ON CONFLICT (path) DO UPDATE SET
       size = excluded.size,
       modified_ms = excluded.modified_ms,
       start_time = excluded.start_time
   `);
-  const deleteState = db.prepare("DELETE FROM log_file WHERE path = ?");
+  const deleteState = db.prepare("DELETE FROM log_read WHERE path = ?");
   const readState = db.prepare(
     `SELECT size, modified_ms AS "modifiedMs", start_time AS "startTime"
-     FROM log_file WHERE path = ?`,
+     FROM log_read WHERE path = ?`,
   );
   const readTotals = db.prepare(`
     SELECT month, source,
@@ -265,7 +378,7 @@ export async function openStore(directory: string): Promise<Store> {
   `);
 
   return {
-    async saveLog(path, calls, state) {
+    async saveLog(path, calls, state, { tools, subagents } = { tools: [], subagents: [] }) {
       return transaction(() => {
         let added = 0;
         for (const call of calls) {
@@ -276,6 +389,19 @@ export async function openStore(directory: string): Promise<Store> {
               call.outputTokens, call.cacheReadTokens, call.cacheWriteTokens,
               call.reasoningTokens, call.durationMs, call.nanoAiu,
             ).changes,
+          );
+        }
+        for (const call of tools) {
+          saveTool.run(
+            call.id, call.source, call.session, call.agent, Math.floor(call.startedMs / 1000),
+            call.endedMs, call.tool, call.mcpServer, call.outcome,
+            call.endedMs === null ? null : Math.max(0, call.endedMs - call.startedMs), call.waitMs,
+          );
+        }
+        for (const run of subagents) {
+          saveRun.run(
+            run.id, run.source, run.session, run.agent, Math.floor(run.startedMs / 1000),
+            run.endedMs, run.name, run.model, run.outcome, run.durationMs,
           );
         }
         if (state) saveState.run(path, state.size, state.modifiedMs, state.startTime);

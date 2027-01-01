@@ -1,11 +1,13 @@
-// Turns the session logs of a Copilot directory into model call records.
-// Only the fields of a record are copied out of an event. Nothing else from a
+// Turns the session logs of a Copilot directory into records of model calls, tool
+// calls and sub-agent runs. Only the fields of a record are copied out of an event. Nothing else from a
 // log may end up in a record or a message
 // (docs/adr/adr-0004-do-not-store-conversation-content.md).
 import { createReadStream } from "node:fs";
 import { readdir } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
-import type { ModelCall } from "../../store/store.ts";
+import type { Activity, ModelCall } from "../../store/store.ts";
+import { activityReader } from "./activity.ts";
+import { count, fields, text, type Fields } from "./values.ts";
 
 export type Source = {
   name: string;
@@ -41,17 +43,6 @@ async function* completeLines(path: string): AsyncGenerator<string> {
     parts.push(text.slice(start));
   }
 }
-
-type Fields = Record<string, unknown>;
-
-const fields = (value: unknown): Fields | undefined =>
-  typeof value === "object" && value !== null ? (value as Fields) : undefined;
-
-const text = (value: unknown): string | null =>
-  typeof value === "string" && value !== "" ? value : null;
-
-const count = (value: unknown): number | null =>
-  typeof value === "number" && Number.isFinite(value) && value >= 0 ? Math.round(value) : null;
 
 // Returns nothing for an event that is not a model call.
 function toCall(event: Fields, source: Source, session: string): ModelCall | string | undefined {
@@ -108,9 +99,13 @@ function toCall(event: Fields, source: Source, session: string): ModelCall | str
   };
 }
 
-export async function readLog(path: string, source: Source): Promise<{ calls: ModelCall[]; problems: Problem[] }> {
+export async function readLog(
+  path: string,
+  source: Source,
+): Promise<{ calls: ModelCall[]; problems: Problem[] } & Activity> {
   const session = basename(dirname(path));
   const calls: ModelCall[] = [];
+  const activity = activityReader(source.name, session);
   const problems: Problem[] = [];
   let line = 0;
   for await (const content of completeLines(path)) {
@@ -129,9 +124,18 @@ export async function readLog(path: string, source: Source): Promise<{ calls: Mo
       if (content.trim() !== "") problems.push({ line, reason: "line cannot be parsed" });
       continue;
     }
+    const problem = activity.add(event);
+    if (problem) problems.push({ line, reason: problem });
     const call = toCall(event, source, session);
     if (typeof call === "string") problems.push({ line, reason: call });
     else if (call && (source.startTime === null || call.time >= source.startTime)) calls.push(call);
   }
-  return { calls, problems };
+  const since = (source.startTime ?? -Infinity) * 1000;
+  const { tools, subagents } = activity.records();
+  return {
+    calls,
+    tools: tools.filter((call) => call.startedMs >= since),
+    subagents: subagents.filter((run) => run.startedMs >= since),
+    problems,
+  };
 }

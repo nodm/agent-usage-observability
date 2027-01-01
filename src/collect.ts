@@ -59,7 +59,7 @@ export async function collect(
         continue;
       }
       result.read++;
-      result.added += await store.saveLog(path, log.calls, log.problems.length === 0 ? state : undefined);
+      result.added += await store.saveLog(path, log.calls, log.problems.length === 0 ? state : undefined, log);
       result.problems.push(...log.problems.map(({ line, reason }) => `${path}:${line}: ${reason}`));
     }
     // A mistyped path in a container mount gives an empty directory, not a missing one.

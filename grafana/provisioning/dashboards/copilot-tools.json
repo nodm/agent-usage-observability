@@ -1,0 +1,339 @@
+{
+  "uid": "copilot-tools",
+  "title": "Copilot tools and sub-agents",
+  "time": {
+    "from": "now/M",
+    "to": "now"
+  },
+  "refresh": "1m",
+  "schemaVersion": 41,
+  "timezone": "utc",
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "Waiting for permission (this month)",
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 4
+      },
+      "description": "Time tool calls spent waiting for a permission answer, in minutes.",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "usage"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "usage"
+          },
+          "queryType": "table",
+          "timeColumns": [],
+          "queryText": "SELECT coalesce(sum(wait_ms), 0) / 60000.0 AS waiting_minutes FROM current_month_tool_call",
+          "rawQueryText": "SELECT coalesce(sum(wait_ms), 0) / 60000.0 AS waiting_minutes FROM current_month_tool_call"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "decimals": 1,
+          "unit": "suffix: min",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "text"
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "/.*/",
+          "values": false
+        },
+        "colorMode": "value",
+        "graphMode": "none"
+      }
+    },
+    {
+      "id": 2,
+      "type": "table",
+      "title": "Tool calls (this month)",
+      "gridPos": {
+        "x": 0,
+        "y": 4,
+        "w": 24,
+        "h": 10
+      },
+      "description": "Running time leaves out waiting for permission. Unfinished calls add none.",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "usage"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "usage"
+          },
+          "queryType": "table",
+          "timeColumns": [],
+          "queryText": "SELECT tool AS \"Tool\",\n  source AS \"Source\",\n  count(*) AS \"Calls\",\n  count(*) FILTER (WHERE outcome = 'failed') AS \"Failed\",\n  count(*) FILTER (WHERE outcome IN ('denied', 'rejected')) AS \"Denied or rejected\",\n  coalesce(sum(running_ms), 0) / 60000.0 AS \"Running, min\",\n  avg(running_ms) / 1000.0 AS \"Average, s\"\nFROM current_month_tool_call\nGROUP BY source, tool\nORDER BY count(*) DESC, tool, source",
+          "rawQueryText": "SELECT tool AS \"Tool\",\n  source AS \"Source\",\n  count(*) AS \"Calls\",\n  count(*) FILTER (WHERE outcome = 'failed') AS \"Failed\",\n  count(*) FILTER (WHERE outcome IN ('denied', 'rejected')) AS \"Denied or rejected\",\n  coalesce(sum(running_ms), 0) / 60000.0 AS \"Running, min\",\n  avg(running_ms) / 1000.0 AS \"Average, s\"\nFROM current_month_tool_call\nGROUP BY source, tool\nORDER BY count(*) DESC, tool, source"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "decimals": 0,
+          "custom": {
+            "minWidth": 80
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Running, min"
+            },
+            "properties": [
+              {
+                "id": "decimals",
+                "value": 1
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Average, s"
+            },
+            "properties": [
+              {
+                "id": "decimals",
+                "value": 1
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Tool"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 270
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Source"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 130
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true
+      }
+    },
+    {
+      "id": 3,
+      "type": "table",
+      "title": "MCP servers (this month)",
+      "gridPos": {
+        "x": 0,
+        "y": 14,
+        "w": 24,
+        "h": 8
+      },
+      "description": "Tool calls that went to an MCP server.",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "usage"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "usage"
+          },
+          "queryType": "table",
+          "timeColumns": [],
+          "queryText": "SELECT mcp_server AS \"MCP server\",\n  count(*) AS \"Calls\",\n  count(*) FILTER (WHERE outcome = 'failed') AS \"Failed\",\n  count(*) FILTER (WHERE outcome IN ('denied', 'rejected')) AS \"Denied or rejected\",\n  coalesce(sum(running_ms), 0) / 60000.0 AS \"Running, min\",\n  avg(running_ms) / 1000.0 AS \"Average, s\"\nFROM current_month_tool_call\nWHERE mcp_server IS NOT NULL\nGROUP BY mcp_server\nORDER BY count(*) DESC, mcp_server",
+          "rawQueryText": "SELECT mcp_server AS \"MCP server\",\n  count(*) AS \"Calls\",\n  count(*) FILTER (WHERE outcome = 'failed') AS \"Failed\",\n  count(*) FILTER (WHERE outcome IN ('denied', 'rejected')) AS \"Denied or rejected\",\n  coalesce(sum(running_ms), 0) / 60000.0 AS \"Running, min\",\n  avg(running_ms) / 1000.0 AS \"Average, s\"\nFROM current_month_tool_call\nWHERE mcp_server IS NOT NULL\nGROUP BY mcp_server\nORDER BY count(*) DESC, mcp_server"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "decimals": 0,
+          "custom": {
+            "minWidth": 80
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Running, min"
+            },
+            "properties": [
+              {
+                "id": "decimals",
+                "value": 1
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Average, s"
+            },
+            "properties": [
+              {
+                "id": "decimals",
+                "value": 1
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true
+      }
+    },
+    {
+      "id": 4,
+      "type": "table",
+      "title": "Sub-agents (this month)",
+      "gridPos": {
+        "x": 0,
+        "y": 22,
+        "w": 24,
+        "h": 10
+      },
+      "description": "Runs that started this month. Credits and tool calls are those stored for each run's agent. Calls without credits are model calls that no credit figure includes.",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "usage"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "usage"
+          },
+          "queryType": "table",
+          "timeColumns": [],
+          "queryText": "SELECT name AS \"Sub-agent\",\n  source AS \"Source\",\n  count(*) AS \"Runs\",\n  count(*) FILTER (WHERE outcome = 'failed') AS \"Failed\",\n  coalesce(sum(duration_ms), 0) / 60000.0 AS \"Duration, min\",\n  sum(tool_calls) AS \"Tool calls\",\n  sum(credits) AS \"AI credits\",\n  sum(calls_with_unknown_credits) AS \"Calls without credits\"\nFROM current_month_subagent_run\nGROUP BY source, name\nORDER BY count(*) DESC, name, source",
+          "rawQueryText": "SELECT name AS \"Sub-agent\",\n  source AS \"Source\",\n  count(*) AS \"Runs\",\n  count(*) FILTER (WHERE outcome = 'failed') AS \"Failed\",\n  coalesce(sum(duration_ms), 0) / 60000.0 AS \"Duration, min\",\n  sum(tool_calls) AS \"Tool calls\",\n  sum(credits) AS \"AI credits\",\n  sum(calls_with_unknown_credits) AS \"Calls without credits\"\nFROM current_month_subagent_run\nGROUP BY source, name\nORDER BY count(*) DESC, name, source"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "decimals": 0,
+          "custom": {
+            "minWidth": 80
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Duration, min"
+            },
+            "properties": [
+              {
+                "id": "decimals",
+                "value": 1
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "AI credits"
+            },
+            "properties": [
+              {
+                "id": "decimals",
+                "value": 2
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Sub-agent"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 170
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Source"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 130
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Calls without credits"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 170
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true
+      }
+    }
+  ],
+  "tags": [
+    "copilot"
+  ],
+  "links": [
+    {
+      "type": "dashboards",
+      "title": "Copilot dashboards",
+      "tags": [
+        "copilot"
+      ],
+      "asDropdown": true,
+      "icon": "external link",
+      "includeVars": false,
+      "keepTime": false,
+      "targetBlank": false
+    }
+  ]
+}

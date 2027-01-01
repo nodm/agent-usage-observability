@@ -3,7 +3,7 @@ import { chmodSync, mkdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { test, type TestContext } from "node:test";
-import { openStore, upgrades } from "../src/store/store.ts";
+import { openStore, upgrades, type SubagentRun, type ToolCall } from "../src/store/store.ts";
 import { madeUpCall, seconds, temporaryDirectory } from "./helpers.ts";
 
 const state = { size: 10, modifiedMs: 1_900_000_000_000, startTime: null };
@@ -157,7 +157,8 @@ test("a database from version 1 is upgraded and keeps its records", async (t) =>
     assert.equal(totals?.month, "2030-03");
     assert.equal(totals?.calls, 1);
     assert.equal(totals?.credits, 1.5);
-    assert.deepEqual(await usage.logState("a"), state);
+    // Forgotten, so that every log is read again.
+    assert.equal(await usage.logState("a"), undefined);
     assert.equal((await usage.budgetStatus()).budgetCredits, null);
     await usage.close();
   }
@@ -245,6 +246,18 @@ test("a database from version 2 is upgraded and keeps its records and budget", a
   assert.equal((await usage.budgetStatus()).budgetCredits, 1000);
 });
 
+test("a log that an earlier version reads after the upgrade is still read again", async (t) => {
+  const directory = temporaryDirectory(t);
+  version2Database(directory);
+  const usage = await openStore(directory);
+  t.after(() => usage.close());
+  // What a collector of the earlier version, still running, writes.
+  const earlier = new DatabaseSync(join(directory, "usage.db"));
+  earlier.exec("INSERT OR REPLACE INTO log_file VALUES ('a', 10, 1900000000000, NULL)");
+  earlier.close();
+  assert.equal(await usage.logState("a"), undefined);
+});
+
 const now = (): number => Math.floor(Date.now() / 1000);
 const nextMonthStart = (): number => {
   const today = new Date();
@@ -297,4 +310,61 @@ test("a new figure replaces the earlier one", async (t) => {
   await usage.saveGithubUsage(figure);
   await usage.saveGithubUsage({ ...figure, creditsUsed: 2 });
   assert.equal((await usage.budgetStatus()).githubCredits, 2);
+});
+
+const toolCall = (overrides: Partial<ToolCall> = {}): ToolCall => ({
+  id: "made-up-call",
+  source: "cli",
+  session: "made-up-session",
+  agent: null,
+  startedMs: 1_900_000_000_500,
+  endedMs: null,
+  tool: "made-up-tool",
+  mcpServer: null,
+  outcome: null,
+  waitMs: 0,
+  ...overrides,
+});
+
+const subagentRun = (overrides: Partial<SubagentRun> = {}): SubagentRun => ({
+  id: "made-up-spawn",
+  source: "cli",
+  session: "made-up-session",
+  agent: "made-up-agent",
+  startedMs: 1_900_000_000_500,
+  endedMs: null,
+  name: "made-up-name",
+  model: null,
+  outcome: null,
+  durationMs: null,
+  ...overrides,
+});
+
+test("a later end replaces a tool call or run, and an earlier one does not", async (t) => {
+  const directory = temporaryDirectory(t);
+  const usage = await openStore(directory);
+  t.after(() => usage.close());
+  const save = (endedMs: number | null, outcome: "ok" | "failed" | null) =>
+    usage.saveLog("a", [], undefined, {
+      tools: [toolCall({ endedMs, outcome })],
+      subagents: [subagentRun({ endedMs, outcome, durationMs: endedMs === null ? null : 1 })],
+    });
+  const db = new DatabaseSync(join(directory, "usage.db"), { readOnly: true });
+  t.after(() => db.close());
+  const stored = () =>
+    ["tool_call", "subagent_run"].map((table) =>
+      db.prepare(`SELECT count(*) AS rows, max(outcome) AS outcome FROM ${table}`).get(),
+    );
+  const expected = (outcome: string | null) => [0, 1].map(() => Object.assign(Object.create(null), { rows: 1, outcome }));
+
+  await save(null, null);
+  assert.deepEqual(stored(), expected(null));
+  await save(1_900_000_002_000, "failed");
+  assert.deepEqual(stored(), expected("failed"));
+  assert.deepEqual({ ...db.prepare("SELECT time, duration_ms FROM tool_call").get() }, { time: 1_900_000_000, duration_ms: 1500 });
+  await save(null, null);
+  await save(1_900_000_001_000, "ok");
+  assert.deepEqual(stored(), expected("failed"));
+  await save(1_900_000_003_000, "ok");
+  assert.deepEqual(stored(), expected("ok"));
 });

@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
 import { appendFileSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, utimesSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { test, type TestContext } from "node:test";
 import { collect } from "../src/collect.ts";
 import { openStore } from "../src/store/store.ts";
-import { seconds, sessionStart, temporaryDirectory, usageRecord, writeLog } from "./helpers.ts";
+import { seconds, sessionStart, temporaryDirectory, toolEnd, toolStart, usageRecord, writeLog } from "./helpers.ts";
 
 async function setup(t: TestContext) {
   const directory = temporaryDirectory(t);
@@ -103,4 +104,20 @@ test("nothing in a source directory changes", async (t) => {
   await run();
   await run({ full: true });
   assert.deepEqual(snapshot(), before);
+});
+
+test("a tool call that finishes later completes its record", async (t) => {
+  const { directory, sources } = await setup(t);
+  const data = temporaryDirectory(t);
+  const store = await openStore(data);
+  t.after(() => store.close());
+  const path = writeLog(directory, "made-up-session", [sessionStart(), toolStart("made-up-call", 1)]);
+  await collect(sources, store);
+  appendFileSync(path, JSON.stringify(toolEnd("made-up-call", 3)) + "\n");
+  await collect(sources, store);
+  const db = new DatabaseSync(join(data, "usage.db"), { readOnly: true });
+  t.after(() => db.close());
+  assert.deepEqual(db.prepare("SELECT outcome, duration_ms FROM tool_call").all().map((row) => ({ ...row })), [
+    { outcome: "ok", duration_ms: 2000 },
+  ]);
 });

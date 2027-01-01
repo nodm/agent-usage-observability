@@ -71,3 +71,20 @@ export function writeLog(directory: string, session: string, events: (object | s
   writeFileSync(path, lines.join("") + tail);
   return path;
 }
+
+const at = (second: number): string => new Date(Date.UTC(2030, 2, 10, 12, 0, second)).toISOString();
+
+/** A made-up event at a second after 12:00 on 10 March 2030. */
+export const event = (type: string, second: number, data: Record<string, unknown>, agentId?: string) => ({
+  type,
+  id: `made-up-${type}-${second}`,
+  timestamp: at(second),
+  ...(agentId === undefined ? {} : { agentId }),
+  data,
+});
+
+export const toolStart = (id: string, second: number, data: Record<string, unknown> = {}, agentId?: string) =>
+  event("tool.execution_start", second, { toolCallId: id, toolName: "made-up-tool", ...data }, agentId);
+
+export const toolEnd = (id: string, second: number, data: Record<string, unknown> = {}) =>
+  event("tool.execution_complete", second, { toolCallId: id, success: true, ...data });
