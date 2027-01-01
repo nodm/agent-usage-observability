@@ -835,5 +835,22 @@
         "graphMode": "none"
       }
     }
+  ],
+  "tags": [
+    "copilot"
+  ],
+  "links": [
+    {
+      "type": "dashboards",
+      "title": "Copilot dashboards",
+      "tags": [
+        "copilot"
+      ],
+      "asDropdown": true,
+      "icon": "external link",
+      "includeVars": false,
+      "keepTime": false,
+      "targetBlank": false
+    }
   ]
 }

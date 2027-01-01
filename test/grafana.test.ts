@@ -180,8 +180,8 @@ test("tools and MCP servers are shown with calls, failures and running time", as
   const builtIn = { Calls: 4, Failed: 1, "Denied or rejected": 1, "Running, min": 121 / 60, "Average, s": 121 / 3 };
   const mcp = { Calls: 1, Failed: 0, "Denied or rejected": 1, "Running, min": 1 / 60, "Average, s": 1 };
   assert.deepEqual(shown["Tool calls (this month)"], [
-    { Tool: "made-up-tool", ...builtIn },
-    { Tool: "made-up-server-tool", ...mcp },
+    { Tool: "made-up-tool", Source: "cli", ...builtIn },
+    { Tool: "made-up-server-tool", Source: "cli", ...mcp },
   ]);
   assert.deepEqual(shown["MCP servers (this month)"], [{ "MCP server": "made-up-server", ...mcp }]);
   assert.deepEqual(shown["Waiting for permission (this month)"], [{ waiting_minutes: 0.5 }]);
@@ -204,10 +204,17 @@ test("sub-agents are shown with the tool calls and credits of their runs", async
   );
   assert.deepEqual(shown["Sub-agents (this month)"], [
     {
-      "Sub-agent": "made-up-name", Runs: 2, Failed: 1, "Duration, min": 2, "Tool calls": 2,
-      "AI credits": 5, "Model calls without credits": 1,
+      "Sub-agent": "made-up-name", Source: "cli", Runs: 2, Failed: 1, "Duration, min": 2, "Tool calls": 2,
+      "AI credits": 5, "Calls without credits": 1,
     },
   ]);
+});
+
+test("the same tool or sub-agent name is shown per source", async (t) => {
+  const shown = await toolPanels(t, [], [{}, {}, { source: "app" }], [{}, { source: "app" }]);
+  const rows = (title: string) => (shown[title] as Record<string, unknown>[]).map((row) => [row.Source, row.Calls ?? row.Runs]);
+  assert.deepEqual(rows("Tool calls (this month)"), [["cli", 2], ["app", 1]]);
+  assert.deepEqual(rows("Sub-agents (this month)"), [["app", 1], ["cli", 1]]);
 });
 
 test("the tool panels work with no records", async (t) => {
@@ -217,4 +224,15 @@ test("the tool panels work with no records", async (t) => {
     "MCP servers (this month)": [],
     "Sub-agents (this month)": [],
   });
+});
+
+test("the Copilot dashboards and alerts are grouped, and lead to each other", () => {
+  const read = (path: string) => readFileSync(new URL(`../grafana/provisioning/${path}`, import.meta.url), "utf8");
+  assert.match(read("dashboards/usage.yaml"), /^ +folder: Copilot$/m);
+  assert.match(read("alerting/budget.yaml"), /^ +folder: Copilot$/m);
+  for (const name of ["copilot-credits", "copilot-tools"]) {
+    const { tags, links } = JSON.parse(read(`dashboards/${name}.json`));
+    assert.deepEqual(tags, ["copilot"], name);
+    assert.deepEqual(links.map((link: { type: string; tags: string[] }) => [link.type, link.tags]), [["dashboards", ["copilot"]]], name);
+  }
 });

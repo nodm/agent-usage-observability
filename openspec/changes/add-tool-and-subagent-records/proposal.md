@@ -18,12 +18,15 @@ work. The session logs the collector already reads hold this.
   collected before also get these records.
 - A second Grafana dashboard shows the current month's tool calls, MCP servers,
   sub-agents and time spent waiting for permission.
+- Both dashboards and the budget alerts move to a **Copilot** folder, and each
+  dashboard has a menu that leads to the others.
 
 Out of scope:
 
 - Hooks, skills, permission decisions, session summaries, compaction reports.
 - Telemetry (OpenTelemetry).
-- Alerts on tools, and changes to the `totals` command or the credits dashboard.
+- Alerts on tools, and changes to the `totals` command or to what the credits
+  dashboard shows.
 
 ## Capabilities
 

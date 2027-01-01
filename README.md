@@ -50,7 +50,10 @@ podman-compose up -d
 
 ## Dashboard and alerts
 
-The dashboard is **Copilot AI credits**, in the **Usage** folder, or at
+The dashboards and alert rules are in the **Copilot** folder, and each dashboard
+has a menu that leads to the others.
+
+The dashboard is **Copilot AI credits**, in the **Copilot** folder, or at
 <http://127.0.0.1:3300/d/copilot-credits>. It shows the current calendar month in
 UTC: credits used against your budget, credits per day, model and source, and
 calls and tokens per model. It also shows how many calls have unknown credits and
@@ -77,9 +80,9 @@ not save changes to them.
 The dashboard **Copilot tools and sub-agents**, in the same folder or at
 <http://127.0.0.1:3300/d/copilot-tools>, shows the current month in UTC:
 
-- per tool and per MCP server: calls, failed calls, denied or rejected calls and
-  running time;
-- per sub-agent: runs, failed runs, duration, tool calls and AI credits;
+- per source and tool, and per MCP server: calls, failed calls, denied or
+  rejected calls and running time;
+- per source and sub-agent: runs, failed runs, duration, tool calls and AI credits;
 - the time spent waiting for permission, which running time leaves out.
 
 Names of tools, MCP servers and sub-agents are stored, including ones you made up.
@@ -228,6 +231,8 @@ rebuild:
 
 ```bash
 podman-compose up -d --build
+# Grafana reads changed folders and alert rules only when it starts.
+podman-compose restart grafana
 ```
 
 The first pass after an upgrade that adds new records reads every log again, so it

@@ -84,13 +84,16 @@
           },
           "queryType": "table",
           "timeColumns": [],
-          "queryText": "SELECT tool AS \"Tool\",\n  count(*) AS \"Calls\",\n  count(*) FILTER (WHERE outcome = 'failed') AS \"Failed\",\n  count(*) FILTER (WHERE outcome IN ('denied', 'rejected')) AS \"Denied or rejected\",\n  coalesce(sum(running_ms), 0) / 60000.0 AS \"Running, min\",\n  avg(running_ms) / 1000.0 AS \"Average, s\"\nFROM current_month_tool_call\nGROUP BY tool\nORDER BY count(*) DESC, tool",
-          "rawQueryText": "SELECT tool AS \"Tool\",\n  count(*) AS \"Calls\",\n  count(*) FILTER (WHERE outcome = 'failed') AS \"Failed\",\n  count(*) FILTER (WHERE outcome IN ('denied', 'rejected')) AS \"Denied or rejected\",\n  coalesce(sum(running_ms), 0) / 60000.0 AS \"Running, min\",\n  avg(running_ms) / 1000.0 AS \"Average, s\"\nFROM current_month_tool_call\nGROUP BY tool\nORDER BY count(*) DESC, tool"
+          "queryText": "SELECT tool AS \"Tool\",\n  source AS \"Source\",\n  count(*) AS \"Calls\",\n  count(*) FILTER (WHERE outcome = 'failed') AS \"Failed\",\n  count(*) FILTER (WHERE outcome IN ('denied', 'rejected')) AS \"Denied or rejected\",\n  coalesce(sum(running_ms), 0) / 60000.0 AS \"Running, min\",\n  avg(running_ms) / 1000.0 AS \"Average, s\"\nFROM current_month_tool_call\nGROUP BY source, tool\nORDER BY count(*) DESC, tool, source",
+          "rawQueryText": "SELECT tool AS \"Tool\",\n  source AS \"Source\",\n  count(*) AS \"Calls\",\n  count(*) FILTER (WHERE outcome = 'failed') AS \"Failed\",\n  count(*) FILTER (WHERE outcome IN ('denied', 'rejected')) AS \"Denied or rejected\",\n  coalesce(sum(running_ms), 0) / 60000.0 AS \"Running, min\",\n  avg(running_ms) / 1000.0 AS \"Average, s\"\nFROM current_month_tool_call\nGROUP BY source, tool\nORDER BY count(*) DESC, tool, source"
         }
       ],
       "fieldConfig": {
         "defaults": {
-          "decimals": 0
+          "decimals": 0,
+          "custom": {
+            "minWidth": 80
+          }
         },
         "overrides": [
           {
@@ -116,6 +119,30 @@
                 "value": 1
               }
             ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Tool"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 270
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Source"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 130
+              }
+            ]
           }
         ]
       },
@@ -131,7 +158,7 @@
         "x": 0,
         "y": 14,
         "w": 24,
-        "h": 10
+        "h": 8
       },
       "description": "Tool calls that went to an MCP server.",
       "datasource": {
@@ -153,7 +180,10 @@
       ],
       "fieldConfig": {
         "defaults": {
-          "decimals": 0
+          "decimals": 0,
+          "custom": {
+            "minWidth": 80
+          }
         },
         "overrides": [
           {
@@ -192,11 +222,11 @@
       "title": "Sub-agents (this month)",
       "gridPos": {
         "x": 0,
-        "y": 24,
+        "y": 22,
         "w": 24,
         "h": 10
       },
-      "description": "Runs that started this month. Credits and tool calls are those stored for each run's agent.",
+      "description": "Runs that started this month. Credits and tool calls are those stored for each run's agent. Calls without credits are model calls that no credit figure includes.",
       "datasource": {
         "type": "frser-sqlite-datasource",
         "uid": "usage"
@@ -210,13 +240,16 @@
           },
           "queryType": "table",
           "timeColumns": [],
-          "queryText": "SELECT name AS \"Sub-agent\",\n  count(*) AS \"Runs\",\n  count(*) FILTER (WHERE outcome = 'failed') AS \"Failed\",\n  coalesce(sum(duration_ms), 0) / 60000.0 AS \"Duration, min\",\n  sum(tool_calls) AS \"Tool calls\",\n  sum(credits) AS \"AI credits\",\n  sum(calls_with_unknown_credits) AS \"Model calls without credits\"\nFROM current_month_subagent_run\nGROUP BY name\nORDER BY count(*) DESC, name",
-          "rawQueryText": "SELECT name AS \"Sub-agent\",\n  count(*) AS \"Runs\",\n  count(*) FILTER (WHERE outcome = 'failed') AS \"Failed\",\n  coalesce(sum(duration_ms), 0) / 60000.0 AS \"Duration, min\",\n  sum(tool_calls) AS \"Tool calls\",\n  sum(credits) AS \"AI credits\",\n  sum(calls_with_unknown_credits) AS \"Model calls without credits\"\nFROM current_month_subagent_run\nGROUP BY name\nORDER BY count(*) DESC, name"
+          "queryText": "SELECT name AS \"Sub-agent\",\n  source AS \"Source\",\n  count(*) AS \"Runs\",\n  count(*) FILTER (WHERE outcome = 'failed') AS \"Failed\",\n  coalesce(sum(duration_ms), 0) / 60000.0 AS \"Duration, min\",\n  sum(tool_calls) AS \"Tool calls\",\n  sum(credits) AS \"AI credits\",\n  sum(calls_with_unknown_credits) AS \"Calls without credits\"\nFROM current_month_subagent_run\nGROUP BY source, name\nORDER BY count(*) DESC, name, source",
+          "rawQueryText": "SELECT name AS \"Sub-agent\",\n  source AS \"Source\",\n  count(*) AS \"Runs\",\n  count(*) FILTER (WHERE outcome = 'failed') AS \"Failed\",\n  coalesce(sum(duration_ms), 0) / 60000.0 AS \"Duration, min\",\n  sum(tool_calls) AS \"Tool calls\",\n  sum(credits) AS \"AI credits\",\n  sum(calls_with_unknown_credits) AS \"Calls without credits\"\nFROM current_month_subagent_run\nGROUP BY source, name\nORDER BY count(*) DESC, name, source"
         }
       ],
       "fieldConfig": {
         "defaults": {
-          "decimals": 0
+          "decimals": 0,
+          "custom": {
+            "minWidth": 80
+          }
         },
         "overrides": [
           {
@@ -242,12 +275,65 @@
                 "value": 2
               }
             ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Sub-agent"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 170
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Source"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 130
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Calls without credits"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 170
+              }
+            ]
           }
         ]
       },
       "options": {
         "showHeader": true
       }
+    }
+  ],
+  "tags": [
+    "copilot"
+  ],
+  "links": [
+    {
+      "type": "dashboards",
+      "title": "Copilot dashboards",
+      "tags": [
+        "copilot"
+      ],
+      "asDropdown": true,
+      "icon": "external link",
+      "includeVars": false,
+      "keepTime": false,
+      "targetBlank": false
     }
   ]
 }
