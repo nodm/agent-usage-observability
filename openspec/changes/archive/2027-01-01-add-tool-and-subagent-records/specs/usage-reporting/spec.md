@@ -46,5 +46,5 @@ Copilot, and each of those dashboards SHALL offer a way to open the others.
 - **THEN** the other can be opened from it
 
 #### Scenario: Existing installation
-- **WHEN** an installation with the earlier folder is upgraded and Grafana restarted
+- **WHEN** an installation with the earlier folder is upgraded by the documented steps
 - **THEN** the dashboards and alert rules are in the Copilot folder

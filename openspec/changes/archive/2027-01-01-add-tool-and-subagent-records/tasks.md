@@ -24,5 +24,5 @@ Work in a separate git worktree (see design.md, Risks).
 
 ## 4. Check against real usage
 
-- [ ] 4.1 Ask the user, then back up the database and run the new collector on it; verify the month's model calls and credits are unchanged, a second pass adds nothing, and note how long the first pass took
-- [ ] 4.2 Open the dashboard in Grafana and check that the tool and sub-agent panels show data without errors
+- [x] 4.1 Ask the user, then back up the database and run the new collector on it; verify the month's model calls and credits are unchanged, a second pass adds nothing, and note how long the first pass took Done: unchanged; the first pass took about 10 s.
+- [x] 4.2 Open the dashboard in Grafana and check that the tool and sub-agent panels show data without errors Done: panels with data were checked on a copy in a separate Grafana, and the user opened the dashboards on the real stack, which had no usage in the current month yet.

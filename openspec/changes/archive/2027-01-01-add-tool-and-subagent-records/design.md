@@ -124,6 +124,9 @@ existing one, which is about the budget and already full.
 
 ## Migration Plan
 
-Back up the database, rebuild the collector image and restart the containers. To
+Remove the containers and stop the host service, back up the database, update the
+checkout, then rebuild and start, as the README's upgrade steps say. A running
+Grafana would file the changed dashboards in the old folder, and `up --build` can
+leave the old collector running. To
 roll back, run the earlier version: it leaves a newer database as it is and
 ignores the new tables.
